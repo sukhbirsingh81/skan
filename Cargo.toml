@@ -8,8 +8,10 @@ edition = "2024"
 rust-version = "1.100"
 
 [workspace.dependencies]
+common = { path = "crates/common" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 missing_docs = "deny"
