@@ -11,3 +11,14 @@ workspace = true
 thiserror.workspace = true
 common.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+simulator.workspace = true
+
+[[example]]
+name = "basic_trajectory"
+path = "../../examples/basic_trajectory.rs"
+
+[[test]]
+name = "execution"
+path = "../../tests/execution.rs"
