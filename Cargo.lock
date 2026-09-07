@@ -82,6 +82,10 @@ dependencies = [
 [[package]]
 name = "simulator"
 version = "0.1.0"
+dependencies = [
+ "common",
+ "thiserror",
+]
 
 [[package]]
 name = "syn"
