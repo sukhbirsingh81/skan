@@ -4,6 +4,9 @@
 use serde::Serialize;
 use thiserror::Error;
 
+pub mod environment;
+pub use environment::WindField;
+
 /// Failure to represent a quantity, interval or trajectory in binary64 arithmetic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum Error {
@@ -19,6 +22,9 @@ pub enum Error {
     /// A trajectory must start at time zero and have strictly increasing switch times.
     #[error("invalid segment schedule")]
     InvalidSchedule,
+    /// An environment or numerical parameter is outside its documented range.
+    #[error("invalid parameter: {0}")]
+    InvalidParameter(&'static str),
 }
 
 fn finite(value: f64, name: &'static str) -> Result<f64, Error> {
@@ -236,6 +242,17 @@ pub struct Sample {
     pub acceleration: Acceleration,
 }
 
+/// Time-parameterized reference in the local z-up Cartesian frame.
+///
+/// Sampling is defined on the closed interval from zero to `duration()`.
+/// Controllers may clamp future horizon queries to the final time for a hold.
+pub trait Reference {
+    /// Total reference duration in seconds, finite and nonnegative.
+    fn duration(&self) -> f64;
+    /// Position, velocity and acceleration at an elapsed time in seconds.
+    fn sample(&self, time: f64) -> Result<Sample, Error>;
+}
+
 /// An analytic schedule of contiguous constant-acceleration intervals.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Trajectory {
@@ -308,5 +325,15 @@ impl Trajectory {
                 acceleration: Acceleration::ZERO,
             }),
         }
+    }
+}
+
+impl Reference for Trajectory {
+    fn duration(&self) -> f64 {
+        self.duration()
+    }
+
+    fn sample(&self, time: f64) -> Result<Sample, Error> {
+        self.evaluate(time)
     }
 }
