@@ -8,7 +8,7 @@ use serde::Serialize;
 /// Mean wind is in m/s, shear is `(m/s)/m`, drag rate is 1/s and the gust bound
 /// is a Euclidean acceleration bound in m/s². Gusts are external net acceleration,
 /// not wind velocity; the two quantities are deliberately represented separately.
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct WindField {
     base_velocity: Velocity,
     shear: [f64; 3],

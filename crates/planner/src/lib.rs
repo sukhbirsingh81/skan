@@ -3,6 +3,8 @@
 use common::{Acceleration, Limits, Position, State, Trajectory, Velocity, Waypoint};
 use thiserror::Error;
 
+pub mod advanced;
+
 const RELATIVE_TOLERANCE: f64 = 64.0 * f64::EPSILON;
 const LIMIT_HEADROOM: f64 = 1.0 - 8.0 * f64::EPSILON;
 const COORDINATE_ROUNDING_CAP: f64 = 1.0e-3;
