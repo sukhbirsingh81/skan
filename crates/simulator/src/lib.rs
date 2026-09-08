@@ -5,6 +5,8 @@ use std::collections::TryReserveError;
 use common::{Acceleration, State, Trajectory};
 use thiserror::Error;
 
+pub mod control;
+
 const MAX_SAMPLE_COUNT: u32 = 1_000_000;
 
 /// Failure to advance the point mass or collect its simulated states.
