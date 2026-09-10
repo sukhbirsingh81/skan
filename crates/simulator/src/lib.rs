@@ -1,5 +1,7 @@
 //! Open-loop point-mass simulation under piecewise constant net accelerations.
 
+pub mod vehicle;
+
 use std::collections::TryReserveError;
 
 use common::{Acceleration, State, Trajectory};
