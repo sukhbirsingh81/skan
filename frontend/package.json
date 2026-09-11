@@ -1,0 +1,23 @@
+{
+  "name": "drone-traj-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "node tests/playback.test.mjs",
+    "format:check": "prettier --check src tests build.mjs package.json tsconfig.json .prettierrc.json"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "svelte": "5.57.3",
+    "esbuild": "0.28.2",
+    "svelte-check": "4.7.8",
+    "typescript": "6.0.3",
+    "prettier": "3.10.1",
+    "prettier-plugin-svelte": "4.2.0"
+  }
+}
