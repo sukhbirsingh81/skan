@@ -208,7 +208,7 @@ pub struct VehicleState {
 
 impl VehicleState {
     /// Constructs the state, normalizing a finite, nonzero body-to-world
-    /// quaternion [w,x,y,z]. Rates are rad/s and thrusts are newtons.
+    /// quaternion `[w, x, y, z]`. Rates are rad/s and thrusts are newtons.
     pub fn new(
         translation: State,
         attitude: [f64; 4],
