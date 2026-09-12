@@ -23,3 +23,7 @@ path = "../../examples/basic_trajectory.rs"
 [[test]]
 name = "execution"
 path = "../../tests/execution.rs"
+
+[[example]]
+name = "advanced_trajectory"
+path = "../../examples/advanced_trajectory.rs"
