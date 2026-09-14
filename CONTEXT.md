@@ -1,4 +1,4 @@
-# Phase 0 research notes
+# Architecture and numerical conventions
 
 The frame is fixed and Cartesian, with positive z upward. Time is elapsed seconds from zero. Waypoints give positions in metres. Speed and acceleration limits bound Euclidean vector magnitudes in m/s and m/s².
 
@@ -21,3 +21,16 @@ Simulation samples the union of the global grid (integer multiples of the reques
 Acceleration changes instantaneously at switches, so this model imposes no finite jerk bound. Acceleration is the commanded net Cartesian acceleration. Gravity compensation, actuator dynamics and attitude are outside the model. The example uses exact model information and starts on the reference. There is no feedback loop to correct an initial offset or disturbance. Collision clearance and flight feasibility require additional models.
 
 A subsequent research step would be to compare a smoother reference and a point-mass feedback controller against the open-loop baseline using the same initial conditions and limits.
+
+
+## Remaining stages
+
+`common::Reference` permits both the original analytic schedule and the advanced smooth route to be consumed by controllers. The common wind model separates mean velocity, air-relative linear drag and a bounded acceleration gust. Input requests use plain deserialized arrays and pass through validated constructors; shared state types remain serialization-only.
+
+The planner owns static geometry, continuous edge checks, rest-to-rest quintic timing and wind-aware route costs. Grid graph resolution is explicit. The controller owns finite-horizon optimization, constraint feasibility recovery, solver diagnostics and the sampled nominal/error split. The rigid-body module models a separate plant with explicit gravity, actuator lag and attitude dynamics. Vehicle tracking is cascaded feedback rather than a claim that point-mass tube guarantees carry over to a multirotor.
+
+The app allocates 70% of the selected speed cap and 40% of its acceleration cap to reference timing. Those allocations leave working room for tracking and are reported in the output alongside actual reference peaks; they are scenario choices rather than general robustness guarantees. The app limits airspace size, grid/search work, input length, duration, control horizon and output sampling. Errors remain explicit.
+
+The local dashboard uses Svelte, TypeScript and a small esbuild pipeline. Static files and the JSON API are served by the Rust app; server-side frontend rendering is unnecessary for this local research workflow. Cesium is an optional globe view, with an offline local projection available independently.
+
+The methods and guarantee assumptions are collected in [Methods](docs/METHODS.md).
