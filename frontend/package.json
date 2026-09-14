@@ -6,8 +6,8 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node tests/playback.test.mjs",
-    "format:check": "prettier --check src tests build.mjs package.json tsconfig.json .prettierrc.json"
+    "test": "node test.mjs",
+    "format:check": "prettier --check src tests build.mjs test.mjs package.json tsconfig.json .prettierrc.json"
   },
   "engines": {
     "node": ">=22"
