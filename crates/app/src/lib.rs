@@ -1,6 +1,7 @@
 //! Input validation, route planning, simulation and playback data for local scenarios.
 
 pub mod map_config;
+pub mod mission;
 
 use common::{Acceleration, Limits, Position, Reference, Sample, State, Velocity, WindField};
 use planner::advanced::{

@@ -1,15 +1,22 @@
-//! Small, bounded HTTP listener for the local scenario runner.
+//! Small, bounded HTTP listener for the local mission and scenario runner.
 
 use std::{
+    env,
     fs::File,
     io::{self, BufReader, Read, Write},
     net::{IpAddr, SocketAddr, TcpListener, TcpStream},
     path::Path,
+    sync::Arc,
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 
-use drone_app::{SCHEMA_VERSION, ScenarioRequest, presets, run_scenario};
+use drone_app::{
+    SCHEMA_VERSION, ScenarioRequest,
+    map_config::browser_config,
+    mission::{MissionError, MissionService},
+    presets, run_scenario,
+};
 use serde::Serialize;
 use serde_json::json;
 
@@ -29,6 +36,7 @@ pub(crate) fn serve(address: SocketAddr, static_dir: &Path) -> io::Result<()> {
         ));
     }
     let listener = TcpListener::bind(address)?;
+    let missions = Arc::new(configure_missions());
     eprintln!(
         "Scenario dashboard available at http://{}",
         listener.local_addr()?
@@ -49,20 +57,36 @@ pub(crate) fn serve(address: SocketAddr, static_dir: &Path) -> io::Result<()> {
             continue;
         }
         let static_dir = static_dir.to_owned();
+        let missions = Arc::clone(&missions);
         clients.push(
             thread::Builder::new()
                 .name("scenario-http".to_owned())
                 .spawn(move || {
-                    let _ = handle(&mut stream, &static_dir);
+                    let _ = handle(&mut stream, &static_dir, &missions);
                 })?,
         );
     }
     Ok(())
 }
 
-fn handle(stream: &mut TcpStream, static_dir: &Path) -> io::Result<()> {
+fn configure_missions() -> MissionService {
+    if let Some(path) = env::var_os("DRONE_SITE_MODEL") {
+        return MissionService::load_site_model(Path::new(&path)).unwrap_or_else(|error| {
+            eprintln!("{error}");
+            MissionService::unavailable("The configured site model could not be loaded.")
+        });
+    }
+    if env::var("DRONE_ALLOW_FREE_SPACE").is_ok_and(|value| value == "1") {
+        return MissionService::free_space();
+    }
+    MissionService::unavailable(
+        "Mission planning needs a configured site model or free-space mode.",
+    )
+}
+
+fn handle(stream: &mut TcpStream, static_dir: &Path, missions: &MissionService) -> io::Result<()> {
     let response = match read_request(DeadlineStream::new(stream, READ_BUDGET)) {
-        Ok(request) => dispatch(request, static_dir).unwrap_or_else(Response::from_error),
+        Ok(request) => dispatch(request, static_dir, missions).unwrap_or_else(Response::from_error),
         Err(error) => Response::from_error(error),
     };
     response.send(&mut DeadlineStream::new(stream, WRITE_BUDGET))
@@ -138,6 +162,16 @@ impl HttpError {
         } else {
             Self::new(400, "Incomplete HTTP request.")
         }
+    }
+
+    fn mission(error: MissionError) -> Self {
+        let status = match error {
+            MissionError::Invalid(_) => 422,
+            MissionError::Unavailable(_) => 503,
+            MissionError::UnknownPlan => 404,
+            MissionError::Failed(_) => 500,
+        };
+        Self::new(status, error.to_string())
     }
 }
 
@@ -230,7 +264,10 @@ fn read_request(input: impl Read) -> Result<Request, HttpError> {
         return Err(HttpError::new(400, "GET requests must have an empty body."));
     }
     if method == "POST"
-        && path == "/api/run"
+        && matches!(
+            path,
+            "/api/run" | "/api/mission/plan" | "/api/mission/simulate"
+        )
         && !content_type.is_some_and(|value| {
             value
                 .split(';')
@@ -276,12 +313,17 @@ fn loopback_host(host: &str) -> bool {
             .is_ok_and(|address| address.is_loopback())
 }
 
-fn dispatch(request: Request, static_dir: &Path) -> Result<Response, HttpError> {
+fn dispatch(
+    request: Request,
+    static_dir: &Path,
+    missions: &MissionService,
+) -> Result<Response, HttpError> {
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/api/health") => Response::json(
             200,
             &json!({ "status": "ok", "schema_version": SCHEMA_VERSION }),
         ),
+        ("GET", "/api/map-config") => Response::json(200, &browser_config()),
         ("GET", "/api/scenarios") => Response::json(200, &presets()),
         ("POST", "/api/run") => {
             let scenario: ScenarioRequest = serde_json::from_slice(&request.body)
@@ -290,12 +332,32 @@ fn dispatch(request: Request, static_dir: &Path) -> Result<Response, HttpError> 
                 run_scenario(scenario).map_err(|error| HttpError::new(422, error.to_string()))?;
             Response::json(200, &run)
         }
+        ("POST", "/api/mission/plan") => {
+            let input = serde_json::from_slice(&request.body)
+                .map_err(|_| HttpError::new(400, "Send valid takeoff and landing coordinates."))?;
+            let plan = missions.plan(input).map_err(HttpError::mission)?;
+            Response::json(200, &plan)
+        }
+        ("POST", "/api/mission/simulate") => {
+            let input = serde_json::from_slice(&request.body)
+                .map_err(|_| HttpError::new(400, "Send the identifier of the plan to simulate."))?;
+            let simulation = missions.simulate(input).map_err(HttpError::mission)?;
+            Response::json(200, &simulation)
+        }
         ("GET", "/" | "/index.html") => asset(static_dir, "index.html", "text/html; charset=utf-8"),
         ("GET", "/app.js") => asset(static_dir, "app.js", "text/javascript; charset=utf-8"),
         ("GET", "/app.css") => asset(static_dir, "app.css", "text/css; charset=utf-8"),
         (
             _,
-            "/api/health" | "/api/scenarios" | "/api/run" | "/" | "/index.html" | "/app.js"
+            "/api/health"
+            | "/api/map-config"
+            | "/api/scenarios"
+            | "/api/run"
+            | "/api/mission/plan"
+            | "/api/mission/simulate"
+            | "/"
+            | "/index.html"
+            | "/app.js"
             | "/app.css",
         ) => Err(HttpError::new(
             405,
@@ -423,6 +485,14 @@ mod tests {
                 413,
             ),
             ("POST /api/run HTTP/1.0\r\nContent-Length: 2\r\n\r\n{}", 415),
+            (
+                "POST /api/mission/plan HTTP/1.0\r\nContent-Length: 2\r\n\r\n{}",
+                415,
+            ),
+            (
+                "POST /api/mission/simulate HTTP/1.0\r\nContent-Length: 2\r\n\r\n{}",
+                415,
+            ),
         ] {
             assert!(matches!(read_request(input.as_bytes()), Err(error) if error.status == status));
         }
@@ -438,11 +508,15 @@ mod tests {
             path: "/../Cargo.toml".to_owned(),
             body: Vec::new(),
         };
-        assert!(matches!(dispatch(request, Path::new(".")), Err(error) if error.status == 404));
+        let missions = MissionService::free_space();
+        assert!(
+            matches!(dispatch(request, Path::new("."), &missions), Err(error) if error.status == 404)
+        );
     }
 
     #[test]
     fn api_dispatch_and_json_responses_work_in_memory() -> Result<(), Box<dyn std::error::Error>> {
+        let missions = MissionService::free_space();
         let invoke = |method: &str,
                       path: &str,
                       body: &str|
@@ -452,7 +526,8 @@ mod tests {
                 path: path.to_owned(),
                 body: body.as_bytes().to_vec(),
             };
-            let response = dispatch(request, Path::new(".")).unwrap_or_else(Response::from_error);
+            let response =
+                dispatch(request, Path::new("."), &missions).unwrap_or_else(Response::from_error);
             let status = response.status;
             let mut bytes = Vec::new();
             response.send(&mut bytes)?;
@@ -466,6 +541,7 @@ mod tests {
             Ok((status, serde_json::from_str(json)?))
         };
         assert_eq!(invoke("GET", "/api/health", "")?.1["status"], "ok");
+        assert_eq!(invoke("GET", "/api/map-config", "")?.0, 200);
         assert_eq!(invoke("GET", "/api/scenarios", "")?.1[0]["id"], "clear");
         let (status, result) = invoke("POST", "/api/run", r#"{"goal":[2,3,3],"settling_time":0}"#)?;
         assert_eq!(status, 200);
@@ -475,6 +551,35 @@ mod tests {
             assert_eq!(status, expected);
             assert!(message["error"].is_string());
         }
+        let request = r#"{"takeoff":{"latitude":0,"longitude":0,"height":0},"landing":{"latitude":0,"longitude":0.00005,"height":0}}"#;
+        let (status, plan) = invoke("POST", "/api/mission/plan", request)?;
+        assert_eq!(status, 200);
+        assert!(plan.get("trace").is_none());
+        let (status, flight) = invoke(
+            "POST",
+            "/api/mission/simulate",
+            &json!({ "plan_id": plan["plan_id"] }).to_string(),
+        )?;
+        assert_eq!(status, 200);
+        assert_eq!(flight["plan_id"], plan["plan_id"]);
+        assert!(
+            flight["trace"]
+                .as_array()
+                .is_some_and(|trace| trace.len() > 1)
+        );
+        let (status, _) = invoke("POST", "/api/mission/simulate", r#"{"plan_id":"unknown"}"#)?;
+        assert_eq!(status, 404);
+        assert_eq!(invoke("GET", "/api/mission/plan", "")?.0, 405);
+        let unavailable = MissionService::unavailable("No planning model configured.");
+        let request = Request {
+            method: "POST".to_owned(),
+            path: "/api/mission/plan".to_owned(),
+            body: request.as_bytes().to_vec(),
+        };
+        assert!(matches!(
+            dispatch(request, Path::new("."), &unavailable),
+            Err(error) if error.status == 503
+        ));
         Ok(())
     }
 }
