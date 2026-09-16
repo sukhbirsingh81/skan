@@ -51,7 +51,7 @@ a:focus-visible {
 }
 .map-shell {
   height: calc(100dvh - 56px);
-  min-height: 480px;
+  min-height: 0;
   position: relative;
   overflow: hidden;
 }
