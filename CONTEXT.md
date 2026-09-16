@@ -31,6 +31,15 @@ The planner owns static geometry, continuous edge checks, rest-to-rest quintic t
 
 The app allocates 70% of the selected speed cap and 40% of its acceleration cap to reference timing. Those allocations leave working room for tracking and are reported in the output alongside actual reference peaks; they are scenario choices rather than general robustness guarantees. The app limits airspace size, grid/search work, input length, duration, control horizon and output sampling. Errors remain explicit.
 
-The local dashboard uses Svelte, TypeScript and a small esbuild pipeline. Static files and the JSON API are served by the Rust app; server-side frontend rendering is unnecessary for this local research workflow. Cesium is an optional globe view, with an offline local projection available independently.
+The operator interface uses Svelte, TypeScript and a small esbuild pipeline. Static files and the JSON API are served by the Rust app. Google Photorealistic 3D Tiles provide the visual map through Cesium; credentials are supplied at runtime, outside the build and Git. The operator sees only endpoint selection, route planning and simulation. Research parameter selection remains in the CLI/API.
 
 The methods and guarantee assumptions are collected in [Methods](docs/METHODS.md).
+
+
+## Geographic operator missions
+
+The mission API separates route creation from simulation. User-selected WGS84 points are transformed through ECEF into a local ENU frame. The response supplies the exact frame origin used by both route display and aircraft playback. The planner adds ascent and descent around a cruise leg. A bounded recent-plan cache preserves the independent geometry, exact reference and limits; simulation accepts only the plan ID, rather than trusting a replacement client trajectory.
+
+Planning uses an independent site model, or an explicit administrator opt-in to a labeled free-space simulation. It does not build an obstacle model from Google tiles. Surface selections include their picked geodetic height and are validated against supported ranges and the independent planning bounds; the center starts 0.5 m above that annotation. This is not independent terrain verification. See [operator setup](docs/OPERATOR.md) for data requirements and workflow.
+
+The browser state machine versions each request. Endpoint edits and reset invalidate previous plans and results. Plan responses never start playback; only the result of an explicit simulation request for the current plan ID can do that. Unknown/expired IDs return the operator to replanning. Google content must produce a real rendered depth-picked surface before endpoints can be selected. Sky, marker and route picks are ignored. Provider failures are sanitized so credential-bearing URLs are not displayed.

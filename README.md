@@ -1,6 +1,6 @@
 # drone-traj
 
-A Rust workspace for planning 4D multirotor trajectories and comparing point-mass MPC, a bounded-disturbance tube controller, and an illustrative S500-class rigid-body model. A local Svelte/TypeScript dashboard shows the planned reference and simulated flight, with JSON and CSV exports.
+A Rust workspace for planning 4D multirotor trajectories and comparing point-mass MPC, a bounded-disturbance tube controller, and an illustrative S500-class rigid-body model. A simple Cesium map lets an operator choose takeoff and landing, plan a route, then simulate it. Research scenarios and JSON export remain available through the CLI.
 
 ## Run
 
@@ -14,9 +14,19 @@ cargo run --locked -p drone-app -- --scenario wind --controller tube --output wi
 
 The advanced example routes around a building, constructs a smooth reference, and runs all three trackers on the same inputs. Compare a nominal run with `--scenario wind --controller nominal`. See [scenario inputs, outputs and observed results](docs/SCENARIOS.md).
 
-## Local flight workspace
+## Operator interface
 
-Use Node 22 or later with npm. Install and build the frontend, then start the Rust service from the repository root:
+The interface uses Google Photorealistic 3D Tiles in Cesium. The operator has three steps:
+
+1. Click the map to choose takeoff and landing.
+2. Press **Plan route** to display the trajectory.
+3. Press **Simulate** to execute that plan and watch the flight.
+
+There are no model, optimizer, wind or numerical settings in the operator panel. Changing points clears the old route; simulation starts only after its button is pressed.
+
+An administrator configures an eligible Cesium ion token or Google Map Tiles API key, plus independently supplied site geometry. An explicit free-space demonstration is available when building data is not configured and is labeled accordingly. The photorealistic map is not silently treated as a collision model. See the [map setup and operator guide](docs/OPERATOR.md).
+
+With Node 22+ and runtime map/site settings configured:
 
 ```sh
 npm --prefix frontend ci
@@ -24,9 +34,7 @@ npm --prefix frontend run build
 cargo run --locked -p drone-app -- --serve 8080
 ```
 
-Open **http://127.0.0.1:8080**. Select an environment and tracking model, edit the waypoints and limits, then choose **Plan & simulate**. The local view works without remote map services after the build. Globe mode loads a pinned CesiumJS distribution from a CDN and places the procedural scene at an illustrative Munich anchor; it uses an ellipsoid without live terrain or building data. No Cesium access token is needed for this configuration. If the CDN or WebGL is unavailable, use Local view.
-
-Playback, error plots, sampled collision counts, solver diagnostics, tube radii and rotor data help distinguish reference feasibility from tracking behavior. Editing an input marks the previous result stale and pauses its exports until another successful run. The HTTP interface offers `GET /api/health`, `GET /api/scenarios`, and `POST /api/run` with JSON. It binds only to loopback and bounds request size and scenario workloads.
+Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The numerical libraries and CLI remain usable without the map. The local service also retains the research `GET /api/scenarios` and `POST /api/run` endpoints.
 
 ## Models and boundaries
 
@@ -48,7 +56,7 @@ The controller optimization constrains speed and acceleration; building avoidanc
 | `planner` | Baseline and quintic references, geometry, route search and mean-wind certificates |
 | `simulator` | Point-mass propagation, nominal/tube MPC and rigid-body integration |
 | `drone-app` | Validated scenarios, JSON export, local HTTP and playback data |
-| `frontend` | Svelte/TypeScript controls, local projection, optional Cesium globe and inspection |
+| `frontend` | Simple operator steps, photorealistic map picking, route display and flight playback |
 
 [Architecture decisions](CONTEXT.md) · [Methods, equations and primary references](docs/METHODS.md) · [Validation scope](docs/VALIDATION.md)
 

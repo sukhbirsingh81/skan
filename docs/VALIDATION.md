@@ -38,6 +38,8 @@ The following one-off comparisons used separate reference calculations during de
 The example and preset outcomes in [Scenarios](SCENARIOS.md) come from simulated samples. Route collision checks cover the continuous reference centerline. Recorded tracking chords provide a separate playback diagnostic. The held-disturbance tube results depend on the model in [Methods](METHODS.md). The rigid-body parameters are illustrative and the validation here consists of analytic comparisons, numerical tests and simulated cases.
 
 
-## Frontend
+## Operator frontend
 
- Playback tests check empty and stationary traces, irregular-time interpolation, endpoint clamping, non-finite display values, and the separation of optional tube bounds from reference tracking error.
+The frontend suite contains 26 checks: seven playback/data checks, eleven mission-state checks and eight map-adapter checks. Mission tests cover endpoint progression, explicit simulation, edits/reset and stale replies, plan expiry, stop/retry and malformed responses. Adapter tests exercise a fake Cesium SDK: genuine surface picking gates, ENU origin use, credential/provider options and credit flags, unavailable depth/WebGL, cancellation, late results, tile failures and the loading deadline. These are not live SDK rendering tests.
+
+The new Rust mission tests cover WGS84/ENU frame projection, invalid or too-distant selections, independent site geometry, exact cached-plan simulation, bounded cache eviction and expiry, and separate in-memory HTTP plan/simulate operations. Runtime map settings are checked without embedding a demo key or changing global process environment in tests.

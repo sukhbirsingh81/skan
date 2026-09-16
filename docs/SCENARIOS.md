@@ -39,12 +39,6 @@ In the observed wind preset, both controllers tracked a 45.718 m reference lasti
 
 The JSON gives the effective `request`, `route` metadata, geometric `waypoints`, timestamped `reference` and `trace`, raw `simulation`, `summary`, `warnings`, and vehicle parameters when applicable. Point-mass `simulation` values include nominal states and per-update solver diagnostics. Rigid-body values include quaternion attitude, thrust targets, realized rotor thrusts, and clipping flags. The playback `command` in vehicle mode is the net specific force implied by rotor targets at the recorded attitude, subtracting gravity. Wind and realized thrust lag enter the plant separately.
 
-## Local dashboard
+## Operator map
 
-```sh
-npm --prefix frontend ci
-npm --prefix frontend run build
-cargo run --locked -p drone-app -- --serve 8080
-```
-
-Open `http://127.0.0.1:8080` and load a preset. The same local service provides `GET /api/health`, `GET /api/scenarios`, and `POST /api/run`. The last endpoint accepts scenario JSON using the units in [Methods](METHODS.md). Omitted fields use the urban setup. Loading fails explicitly for invalid fields, an unreachable route at the requested resolution, exhausted work budgets, or an infeasible controller run.
+These presets remain research CLI/API scenarios. They are no longer exposed as operator choices. The operator screen uses a Google photorealistic map: select takeoff and landing, request a plan, then explicitly simulate that stored plan. See [operator setup](OPERATOR.md) for runtime map credentials and independent planning geometry.
