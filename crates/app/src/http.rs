@@ -80,7 +80,7 @@ fn configure_missions() -> MissionService {
         return MissionService::free_space();
     }
     MissionService::unavailable(
-        "Mission planning needs a configured site model or free-space mode.",
+        "Planning is not configured for this site. Contact your administrator.",
     )
 }
 
