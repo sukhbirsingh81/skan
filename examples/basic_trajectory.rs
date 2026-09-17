@@ -1,10 +1,9 @@
-//! Plan a rest-to-rest move and execute its accelerations on an ideal point mass.
+//! Plan a rest-to-rest move and print its time-parameterized reference.
 
 use std::error::Error;
 
 use common::{Limits, Position, Waypoint};
 use planner::plan;
-use simulator::simulate;
 
 fn vector([x, y, z]: [f64; 3]) -> String {
     format!("({x:7.3},{y:7.3},{z:7.3})")
@@ -19,21 +18,27 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let limits = Limits::new(3.0, 2.0)?;
     let trajectory = plan(start, goal, limits)?;
-    let states = simulate(&trajectory, 0.7)?;
 
-    println!("Open-loop point mass, local frame (+z up), nominal step 0.7 s");
+    let step = 0.7;
+    let mut times: Vec<f64> = (0..)
+        .map(|index| f64::from(index) * step)
+        .take_while(|&time| time < trajectory.duration())
+        .chain(trajectory.segments().iter().map(|s| s.end_time()))
+        .collect();
+    times.sort_unstable_by(f64::total_cmp);
+    times.dedup();
+
+    println!("4D reference, local frame (+z up), nominal step {step} s plus segment switches");
     println!(
-        "time (s) | reference p (m)          | simulated p (m)          | reference v (m/s)        | simulated v (m/s)"
+        "time (s) | position (m)             | velocity (m/s)           | acceleration (m/s²)"
     );
-    for state in &states {
-        let reference = trajectory.evaluate(state.time())?.state;
+    for time in times {
+        let sample = trajectory.evaluate(time)?;
         println!(
-            "{:8.4} | {} | {} | {} | {}",
-            state.time(),
-            vector(reference.position().components()),
-            vector(state.position().components()),
-            vector(reference.velocity().components()),
-            vector(state.velocity().components())
+            "{time:8.4} | {} | {} | {}",
+            vector(sample.state.position().components()),
+            vector(sample.state.velocity().components()),
+            vector(sample.acceleration.components())
         );
     }
 
@@ -52,13 +57,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         limits.max_acceleration()
     );
 
-    let end = states
-        .last()
-        .ok_or("simulation returned no initial state")?;
+    let end = trajectory.end();
     let [x, y, z] = end.position().components();
     let [gx, gy, gz] = goal.position.components();
     println!(
-        "Final simulated errors to goal and rest: {:.3e} m, {:.3e} m/s",
+        "Reference ends at t = {:.4} s with errors to goal and rest: {:.3e} m, {:.3e} m/s",
+        end.time(),
         Position::new(x - gx, y - gy, z - gz)?.norm()?,
         end.velocity().norm()?
     );

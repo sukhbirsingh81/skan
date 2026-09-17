@@ -18,7 +18,6 @@ dependencies = [
  "planner",
  "serde",
  "serde_json",
- "simulator",
  "thiserror",
 ]
 
@@ -52,7 +51,6 @@ version = "0.1.0"
 dependencies = [
  "common",
  "serde",
- "simulator",
  "thiserror",
  "tracing",
 ]
@@ -116,15 +114,6 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
-]
-
-[[package]]
-name = "simulator"
-version = "0.1.0"
-dependencies = [
- "common",
- "serde",
- "thiserror",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-//! Command-line scenario runner and local playback server.
+//! Command-line scenario planner and local map server.
 
 mod http;
 
@@ -16,7 +16,7 @@ use drone_app::{presets, run_scenario};
 
 const USAGE: &str = "\
 Usage:
-  drone-app [--scenario clear|urban|wind|vehicle] [--controller nominal|tube|vehicle] [--output FILE]
+  drone-app [--scenario clear|urban|wind] [--output FILE]
   drone-app --serve PORT|LOOPBACK:PORT
 
 The default scenario is urban. JSON is written to standard output unless --output is supplied.";
@@ -33,7 +33,6 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let mut scenario = None;
-    let mut controller = None;
     let mut output = None;
     let mut address = None;
     let mut args = env::args_os().skip(1);
@@ -44,7 +43,6 @@ fn run() -> Result<(), Box<dyn Error>> {
                 return Ok(());
             }
             Some("--scenario") => &mut scenario,
-            Some("--controller") => &mut controller,
             Some("--output") => &mut output,
             Some("--serve") => &mut address,
             _ => {
@@ -66,7 +64,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     if let Some(address) = address {
         drone_app::settings::validate_local_file()?;
-        if scenario.is_some() || controller.is_some() || output.is_some() {
+        if scenario.is_some() || output.is_some() {
             return Err(invalid("--serve must be used by itself.").into());
         }
         let address = address
@@ -91,14 +89,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         .find(|preset| preset.id == scenario_id)
         .ok_or_else(|| {
             invalid(format!(
-                "Unknown scenario {scenario_id}. Choose clear, urban, wind or vehicle."
+                "Unknown scenario {scenario_id}. Choose clear, urban or wind."
             ))
         })?;
-    let mut request = preset.request;
-    if let Some(controller) = controller {
-        request.controller = controller.to_string_lossy().into_owned();
-    }
-    let data = run_scenario(request)?;
+    let data = run_scenario(preset.request)?;
     let mut output: Box<dyn Write> = match output {
         Some(path) => Box::new(BufWriter::new(File::create(path)?)),
         None => Box::new(BufWriter::new(io::stdout().lock())),

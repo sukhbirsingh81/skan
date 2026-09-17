@@ -440,7 +440,7 @@ pub fn plan_smooth(waypoints: &[Position], limits: Limits) -> Result<SmoothTraje
 /// Optional limits on nominal flight through the mean wind field.
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct WindConstraints {
-    /// Affine mean wind and linear-drag model from the simulator.
+    /// Affine mean wind and linear-drag model from the common crate.
     pub field: WindField,
     /// Available Euclidean command acceleration after gravity compensation, in m/s².
     pub max_command_acceleration: f64,

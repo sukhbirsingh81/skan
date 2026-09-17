@@ -167,7 +167,6 @@ impl HttpError {
         let status = match error {
             MissionError::Invalid(_) => 422,
             MissionError::Unavailable(_) => 503,
-            MissionError::UnknownPlan => 404,
             MissionError::Failed(_) => 500,
         };
         Self::new(status, error.to_string())
@@ -263,10 +262,7 @@ fn read_request(input: impl Read) -> Result<Request, HttpError> {
         return Err(HttpError::new(400, "GET requests must have an empty body."));
     }
     if method == "POST"
-        && matches!(
-            path,
-            "/api/run" | "/api/mission/plan" | "/api/mission/simulate"
-        )
+        && matches!(path, "/api/run" | "/api/mission/plan")
         && !content_type.is_some_and(|value| {
             value
                 .split(';')
@@ -337,27 +333,13 @@ fn dispatch(
             let plan = missions.plan(input).map_err(HttpError::mission)?;
             Response::json(200, &plan)
         }
-        ("POST", "/api/mission/simulate") => {
-            let input = serde_json::from_slice(&request.body)
-                .map_err(|_| HttpError::new(400, "Send the identifier of the plan to simulate."))?;
-            let simulation = missions.simulate(input).map_err(HttpError::mission)?;
-            Response::json(200, &simulation)
-        }
         ("GET", "/" | "/index.html") => asset(static_dir, "index.html", "text/html; charset=utf-8"),
         ("GET", "/app.js") => asset(static_dir, "app.js", "text/javascript; charset=utf-8"),
         ("GET", "/app.css") => asset(static_dir, "app.css", "text/css; charset=utf-8"),
         (
             _,
-            "/api/health"
-            | "/api/map-config"
-            | "/api/scenarios"
-            | "/api/run"
-            | "/api/mission/plan"
-            | "/api/mission/simulate"
-            | "/"
-            | "/index.html"
-            | "/app.js"
-            | "/app.css",
+            "/api/health" | "/api/map-config" | "/api/scenarios" | "/api/run" | "/api/mission/plan"
+            | "/" | "/index.html" | "/app.js" | "/app.css",
         ) => Err(HttpError::new(
             405,
             "Method is unavailable for this endpoint.",
@@ -488,10 +470,6 @@ mod tests {
                 "POST /api/mission/plan HTTP/1.0\r\nContent-Length: 2\r\n\r\n{}",
                 415,
             ),
-            (
-                "POST /api/mission/simulate HTTP/1.0\r\nContent-Length: 2\r\n\r\n{}",
-                415,
-            ),
         ] {
             assert!(matches!(read_request(input.as_bytes()), Err(error) if error.status == status));
         }
@@ -542,10 +520,14 @@ mod tests {
         assert_eq!(invoke("GET", "/api/health", "")?.1["status"], "ok");
         assert_eq!(invoke("GET", "/api/map-config", "")?.0, 200);
         assert_eq!(invoke("GET", "/api/scenarios", "")?.1[0]["id"], "clear");
-        let (status, result) = invoke("POST", "/api/run", r#"{"goal":[2,3,3],"settling_time":0}"#)?;
+        let (status, result) = invoke("POST", "/api/run", r#"{"goal":[4,3,3]}"#)?;
         assert_eq!(status, 200);
-        assert_eq!(result["trace"][0]["time"], 0.0);
-        for (input, expected) in [(r#"{"unknown":0}"#, 400), (r#"{"timestep":0.001}"#, 422)] {
+        assert_eq!(result["reference"][0]["state"]["time"], 0.0);
+        assert!(result.get("trace").is_none());
+        for (input, expected) in [
+            (r#"{"unknown":0}"#, 400),
+            (r#"{"sample_interval":0.001}"#, 422),
+        ] {
             let (status, message) = invoke("POST", "/api/run", input)?;
             assert_eq!(status, expected);
             assert!(message["error"].is_string());
@@ -554,20 +536,8 @@ mod tests {
         let (status, plan) = invoke("POST", "/api/mission/plan", request)?;
         assert_eq!(status, 200);
         assert!(plan.get("trace").is_none());
-        let (status, flight) = invoke(
-            "POST",
-            "/api/mission/simulate",
-            &json!({ "plan_id": plan["plan_id"] }).to_string(),
-        )?;
-        assert_eq!(status, 200);
-        assert_eq!(flight["plan_id"], plan["plan_id"]);
-        assert!(
-            flight["trace"]
-                .as_array()
-                .is_some_and(|trace| trace.len() > 1)
-        );
-        let (status, _) = invoke("POST", "/api/mission/simulate", r#"{"plan_id":"unknown"}"#)?;
-        assert_eq!(status, 404);
+        assert!(plan.get("plan_id").is_none());
+        assert_eq!(invoke("POST", "/api/mission/simulate", request)?.0, 404);
         assert_eq!(invoke("GET", "/api/mission/plan", "")?.0, 405);
         let unavailable = MissionService::unavailable("No planning model configured.");
         let request = Request {

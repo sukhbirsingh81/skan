@@ -1,26 +1,17 @@
-//! Planning and simulation of geographically selected missions in a local east-north-up frame.
+//! 4D route planning for geographically selected missions in a local east-north-up frame.
 
-use std::{
-    collections::{VecDeque, hash_map::RandomState},
-    fs::File,
-    hash::BuildHasher,
-    io::Read,
-    path::Path,
-    sync::{Arc, Mutex},
-    time::{Duration, Instant},
-};
+use std::{fs::File, io::Read, path::Path};
 
-use common::{Limits, Position, Sample, State, Velocity, WindField};
+use common::{Limits, Position, Sample};
 use planner::advanced::{
     Bounds, Building, RouteOptions, SmoothTrajectory, World, plan_route, plan_smooth,
 };
 use serde::{Deserialize, Serialize};
-use simulator::control::{MpcMode, MpcOptions, simulate_mpc};
 use thiserror::Error;
 
 use crate::{
-    MAX_WAYPOINTS, PLANNING_ACCELERATION_FRACTION, PLANNING_SPEED_FRACTION, ScenarioSummary,
-    TracePoint, mpc_trace, norm, position, sample_times, summarize,
+    MAX_WAYPOINTS, PLANNING_ACCELERATION_FRACTION, PLANNING_SPEED_FRACTION, norm, position,
+    sample_times,
 };
 
 const WGS84_SEMI_MAJOR: f64 = 6_378_137.0;
@@ -28,13 +19,10 @@ const WGS84_FLATTENING: f64 = 1.0 / 298.257_223_563;
 const WGS84_ECCENTRICITY_SQUARED: f64 = WGS84_FLATTENING * (2.0 - WGS84_FLATTENING);
 const SURFACE_OFFSET: f64 = 0.5;
 const CLEARANCE: f64 = 1.0;
-const TIMESTEP: f64 = 0.1;
-const SETTLING_TIME: f64 = 2.0;
+const SAMPLE_INTERVAL: f64 = 0.1;
 const MAX_PLAN_DURATION: f64 = 430.0;
-const MAX_PLANS: usize = 16;
-const PLAN_TTL: Duration = Duration::from_secs(30 * 60);
 const MAX_SITE_FILE: u64 = 64 * 1024;
-const FREE_SPACE_LABEL: &str = "Free-space simulation";
+const FREE_SPACE_LABEL: &str = "Free-space demonstration";
 
 /// A map selection in WGS84 geodetic coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -135,7 +123,7 @@ fn default_cruise_height() -> f64 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Coverage {
-    /// The planner checked an empty airspace for a simulated demonstration.
+    /// The planner checked an empty airspace for a demonstration.
     FreeSpace,
     /// The planner used independently configured airspace and obstacle boxes.
     SiteModel,
@@ -151,11 +139,9 @@ pub struct MissionPlanRequest {
     pub landing: GeoPoint,
 }
 
-/// A time-parameterized route ready to simulate.
+/// A time-parameterized 4D route.
 #[derive(Debug, Serialize)]
 pub struct MissionPlan {
-    /// Opaque identifier for the frozen route.
-    pub plan_id: String,
     /// Origin of the local east-north-up frame.
     pub origin: GeoPoint,
     /// Analytic reference sampled at a regular interval and at every waypoint.
@@ -172,25 +158,6 @@ pub struct MissionPlan {
     pub site_label: String,
 }
 
-/// Simulation request for a specific plan.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MissionSimulationRequest {
-    /// Identifier from the plan response.
-    pub plan_id: String,
-}
-
-/// Simulated tracking results in the selected plan's local frame.
-#[derive(Debug, Serialize)]
-pub struct MissionSimulation {
-    /// Identifier of the simulated plan.
-    pub plan_id: String,
-    /// Timestamp-aligned plant and reference samples.
-    pub trace: Vec<TracePoint>,
-    /// Tracking and collision metrics for the recorded segments.
-    pub summary: ScenarioSummary,
-}
-
 /// An operator-facing mission failure.
 #[derive(Debug, Error)]
 pub enum MissionError {
@@ -200,10 +167,7 @@ pub enum MissionError {
     /// The server has no suitable planning configuration.
     #[error("{0}")]
     Unavailable(&'static str),
-    /// The route is no longer in the recent plan cache.
-    #[error("This plan has expired. Plan the route again before simulating.")]
-    UnknownPlan,
-    /// A failure while planning, caching or simulating a mission.
+    /// A failure while planning or sampling a mission.
     #[error("{0}")]
     Failed(&'static str),
 }
@@ -211,7 +175,7 @@ pub enum MissionError {
 struct Site {
     label: String,
     origin: GeoPoint,
-    world: Arc<World>,
+    world: World,
     cruise_height: f64,
 }
 
@@ -221,10 +185,9 @@ enum Geometry {
     Model(Site),
 }
 
-/// Planning configuration and a bounded cache of recently created missions.
+/// Planning configuration for operator missions.
 pub struct MissionService {
     geometry: Geometry,
-    cache: Mutex<PlanCache>,
 }
 
 impl MissionService {
@@ -294,19 +257,16 @@ impl MissionService {
         Ok(Self::new(Geometry::Model(Site {
             label: model.label.trim().to_owned(),
             origin: model.origin,
-            world: Arc::new(world),
+            world,
             cruise_height: model.cruise_height_m,
         })))
     }
 
     fn new(geometry: Geometry) -> Self {
-        Self {
-            geometry,
-            cache: Mutex::new(PlanCache::new()),
-        }
+        Self { geometry }
     }
 
-    /// Constructs a route and records it for later execution.
+    /// Constructs and samples a time-parameterized route between the selections.
     pub fn plan(&self, request: MissionPlanRequest) -> Result<MissionPlan, MissionError> {
         let (origin, cruise_height, coverage, site_label) = match &self.geometry {
             Geometry::Unavailable(message) => return Err(MissionError::Unavailable(message)),
@@ -349,27 +309,31 @@ impl MissionService {
         let [sx, sy, sz] = start.components();
         let [gx, gy, gz] = goal.components();
         let cruise_up = sz.max(gz) + cruise_height;
+        let free_space;
         let world = match &self.geometry {
-            Geometry::Model(site) => Arc::clone(&site.world),
-            _ => Arc::new(empty_world(start, goal, cruise_up)?),
+            Geometry::Model(site) => &site.world,
+            _ => {
+                free_space = empty_world(start, goal, cruise_up)?;
+                &free_space
+            }
         };
         let depart = position([sx, sy, cruise_up])
             .map_err(|_| MissionError::Failed("Could not determine cruise altitude."))?;
         let arrive = position([gx, gy, cruise_up])
             .map_err(|_| MissionError::Failed("Could not determine cruise altitude."))?;
         let limits = Limits::new(3.0, 2.0)
-            .map_err(|_| MissionError::Failed("Could not configure the simulator."))?;
+            .map_err(|_| MissionError::Failed("Could not configure the vehicle limits."))?;
         let planning_limits = Limits::new(
             PLANNING_SPEED_FRACTION * limits.max_speed(),
             PLANNING_ACCELERATION_FRACTION * limits.max_acceleration(),
         )
         .map_err(|_| MissionError::Failed("Could not configure the planner."))?;
 
-        let trajectory = plan_trajectory(&world, start, depart, arrive, goal, planning_limits)?;
+        let trajectory = plan_trajectory(world, start, depart, arrive, goal, planning_limits)?;
         let duration = trajectory.duration();
         if duration > MAX_PLAN_DURATION || trajectory.waypoints().len() > MAX_WAYPOINTS {
             return Err(MissionError::Invalid(
-                "The route exceeds the simulation limits. Choose closer points.",
+                "The route exceeds the planning limits. Choose closer points.",
             ));
         }
         let waypoints: Vec<_> = trajectory
@@ -381,7 +345,7 @@ impl MissionService {
             .windows(2)
             .map(|leg| norm(std::array::from_fn(|axis| leg[1][axis] - leg[0][axis])))
             .sum();
-        let mut times = sample_times(duration, TIMESTEP);
+        let mut times = sample_times(duration, SAMPLE_INTERVAL);
         times.extend(trajectory.legs().iter().map(|leg| leg.end_time));
         times.sort_unstable_by(f64::total_cmp);
         times.dedup();
@@ -390,19 +354,7 @@ impl MissionService {
             .map(|time| trajectory.sample(time))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|_| MissionError::Failed("Could not sample the planned route."))?;
-        let mission = PlannedMission {
-            world,
-            trajectory,
-            limits,
-            start,
-        };
-        let plan_id = self
-            .cache
-            .lock()
-            .map_err(|_| MissionError::Failed("The plan cache is unavailable."))?
-            .insert(mission, Instant::now());
         Ok(MissionPlan {
-            plan_id,
             origin,
             reference,
             waypoints,
@@ -410,48 +362,6 @@ impl MissionService {
             duration,
             coverage,
             site_label: site_label.to_owned(),
-        })
-    }
-
-    /// Executes the cached route against the point-mass model with calm wind.
-    pub fn simulate(
-        &self,
-        request: MissionSimulationRequest,
-    ) -> Result<MissionSimulation, MissionError> {
-        let mission = self
-            .cache
-            .lock()
-            .map_err(|_| MissionError::Failed("The plan cache is unavailable."))?
-            .get(&request.plan_id, Instant::now())?;
-        let initial = State::new(mission.start, Velocity::ZERO, 0.0)
-            .map_err(|_| MissionError::Failed("Could not initialize the simulated flight."))?;
-        let run = simulate_mpc(
-            &mission.trajectory,
-            initial,
-            mission.limits,
-            &WindField::calm(),
-            &MpcOptions {
-                mode: MpcMode::Tube,
-                timestep: TIMESTEP,
-                settling_time: SETTLING_TIME,
-                ..MpcOptions::default()
-            },
-        )
-        .map_err(|_| MissionError::Failed("The simulator could not track the planned route."))?;
-        let trace = mpc_trace(&run);
-        let summary = summarize(
-            &trace,
-            &mission.world,
-            CLEARANCE,
-            run.diagnostics.iteration_limit_steps,
-        )
-        .map_err(|_| {
-            MissionError::Failed("Could not check the recorded flight against the planning model.")
-        })?;
-        Ok(MissionSimulation {
-            plan_id: request.plan_id,
-            trace,
-            summary,
         })
     }
 }
@@ -464,7 +374,7 @@ fn empty_world(start: Position, goal: Position, cruise_up: f64) -> Result<World,
         let max = Position::new(sx.max(gx) + 10.0, sy.max(gy) + 10.0, cruise_up + 10.0)?;
         World::new(Bounds::new(min, max)?, Vec::new())
     })()
-    .map_err(|_| MissionError::Failed("Could not create the free-space simulation volume."))
+    .map_err(|_| MissionError::Failed("Could not create the free-space planning volume."))
 }
 
 fn plan_trajectory(
@@ -536,69 +446,6 @@ fn plan_trajectory(
         .map_err(|_| MissionError::Failed("Could not time the planned route."))
 }
 
-struct PlannedMission {
-    world: Arc<World>,
-    trajectory: SmoothTrajectory,
-    limits: Limits,
-    start: Position,
-}
-
-struct CacheEntry {
-    id: String,
-    mission: Arc<PlannedMission>,
-    created: Instant,
-}
-
-struct PlanCache {
-    nonce: u64,
-    next: u64,
-    entries: VecDeque<CacheEntry>,
-}
-
-impl PlanCache {
-    fn new() -> Self {
-        Self {
-            nonce: RandomState::new().hash_one(0),
-            next: 0,
-            entries: VecDeque::with_capacity(MAX_PLANS),
-        }
-    }
-
-    fn expire(&mut self, now: Instant) {
-        while self
-            .entries
-            .front()
-            .is_some_and(|entry| now.duration_since(entry.created) >= PLAN_TTL)
-        {
-            self.entries.pop_front();
-        }
-    }
-
-    fn insert(&mut self, mission: PlannedMission, now: Instant) -> String {
-        self.expire(now);
-        if self.entries.len() == MAX_PLANS {
-            self.entries.pop_front();
-        }
-        let id = format!("{:016x}{:016x}", self.nonce, self.next);
-        self.next += 1;
-        self.entries.push_back(CacheEntry {
-            id: id.clone(),
-            mission: Arc::new(mission),
-            created: now,
-        });
-        id
-    }
-
-    fn get(&mut self, id: &str, now: Instant) -> Result<Arc<PlannedMission>, MissionError> {
-        self.expire(now);
-        self.entries
-            .iter()
-            .find(|entry| entry.id == id)
-            .map(|entry| Arc::clone(&entry.mission))
-            .ok_or(MissionError::UnknownPlan)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -656,47 +503,5 @@ mod tests {
                     .sum::<f64>();
             assert!((recovered - expected).abs() < 1e-8);
         }
-    }
-
-    #[test]
-    fn plan_cache_evicts_oldest_and_expires_at_ttl() -> Result<(), MissionError> {
-        let service = MissionService::free_space();
-        let request = MissionPlanRequest {
-            takeoff: GeoPoint {
-                longitude: 0.0,
-                latitude: 0.0,
-                height: 0.0,
-            },
-            landing: GeoPoint {
-                longitude: 0.00005,
-                latitude: 0.0,
-                height: 0.0,
-            },
-        };
-        let first = service.plan(request)?;
-        let mut latest = String::new();
-        for _ in 0..MAX_PLANS {
-            latest = service.plan(request)?.plan_id;
-        }
-        assert!(matches!(
-            service.simulate(MissionSimulationRequest {
-                plan_id: first.plan_id
-            }),
-            Err(MissionError::UnknownPlan)
-        ));
-        let mut cache = service.cache.lock().unwrap();
-        assert_eq!(cache.entries.len(), MAX_PLANS);
-        let created = cache.entries.back().unwrap().created;
-        assert!(
-            cache
-                .get(&latest, created + PLAN_TTL - Duration::from_nanos(1))
-                .is_ok()
-        );
-        assert!(matches!(
-            cache.get(&latest, created + PLAN_TTL),
-            Err(MissionError::UnknownPlan)
-        ));
-        assert!(cache.entries.is_empty());
-        Ok(())
     }
 }

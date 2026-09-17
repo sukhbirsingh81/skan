@@ -1,12 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { MissionState, GeoPoint } from './mission';
-  import type { TracePoint } from './types';
   import { createMissionMap } from './cesium';
   import type { MapConfig, MissionMapController } from './cesium';
 
   export let mission: MissionState;
-  export let point: TracePoint | null;
   export let onSelect: (point: GeoPoint) => void;
   export let onReady: () => void;
   export let onError: (message: string) => void;
@@ -41,11 +39,8 @@
   });
   $: if (controller) controller.setSelection(mission.takeoff, mission.landing);
   $: if (controller) controller.setPlan(mission.plan);
-  $: if (controller) controller.setAircraft(point);
   $: if (controller)
-    controller.setPicking(
-      mission.selecting !== null && !['planning', 'simulating', 'playing'].includes(mission.stage),
-    );
+    controller.setPicking(mission.selecting !== null && mission.stage !== 'planning');
 </script>
 
 <div

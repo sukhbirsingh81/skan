@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/common", "crates/planner", "crates/simulator", "crates/app"]
+members = ["crates/common", "crates/planner", "crates/app"]
 resolver = "3"
 
 [workspace.package]
@@ -9,7 +9,6 @@ rust-version = "1.100"
 
 [workspace.dependencies]
 common = { path = "crates/common" }
-simulator = { path = "crates/simulator" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 tracing = { version = "0.1", default-features = false, features = ["std"] }

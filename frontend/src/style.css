@@ -45,7 +45,7 @@ a:focus-visible {
 .app-header > span {
   color: #626b73;
 }
-.app-header .simulation-label {
+.app-header .header-label {
   margin-left: auto;
   font-size: 12px;
 }
@@ -224,28 +224,6 @@ h2 {
 .route-summary span {
   color: #a6adb4;
   margin: 0 6px;
-}
-.flight-progress {
-  margin: 13px 0;
-}
-.flight-progress progress {
-  width: 100%;
-  height: 5px;
-  border: 0;
-  border-radius: 3px;
-  accent-color: #2463d9;
-  display: block;
-}
-.flight-progress span {
-  display: block;
-  font-size: 11px;
-  color: #747f88;
-  text-align: right;
-  margin-top: 7px;
-  font-variant-numeric: tabular-nums;
-}
-.finished {
-  color: #287147;
 }
 .mission-error {
   color: #a12e28;

@@ -1,12 +1,8 @@
-//! Runs the same obstacle and wind scenario through both point-mass controllers
-//! and the rigid-body model. All outputs describe this simulation.
+//! Plans a smooth 4D route around a building under altitude-dependent wind and
+//! prints its timing, wind bounds and timed waypoints.
 
-use common::{Limits, Position, State, Velocity, WindField};
+use common::{Limits, Position, Velocity, WindField};
 use planner::advanced::{Bounds, Building, RouteOptions, WindConstraints, World, plan_route};
-use simulator::{
-    control::{MpcMode, MpcOptions, simulate_mpc},
-    vehicle::{VehicleParameters, VehicleState, simulate_vehicle},
-};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Position::new(1.0, 3.0, 1.2)?;
@@ -26,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0.10,
         3.0,
     )?;
-    let plant_limits = Limits::new(3.0, 2.5)?;
+    let vehicle_limits = Limits::new(3.0, 2.5)?;
     let clearance = 0.35;
     let route = plan_route(
         &world,
@@ -38,7 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             clearance,
             wind: Some(WindConstraints {
                 field: wind,
-                max_command_acceleration: plant_limits.max_acceleration(),
+                max_command_acceleration: vehicle_limits.max_acceleration(),
                 max_airspeed: Some(2.5),
             }),
             ..RouteOptions::default()
@@ -64,54 +60,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Mean-wind bounds {airspeed:.3} m/s airspeed and {command:.3} m/s² command");
     }
 
-    let initial = State::new(Position::new(1.1, 2.9, 1.25)?, Velocity::ZERO, 0.0)?;
-    let log_step = 0.1;
-    for mode in [MpcMode::Nominal, MpcMode::Tube] {
-        let run = simulate_mpc(
-            reference,
-            initial,
-            plant_limits,
-            &wind,
-            &MpcOptions {
-                timestep: log_step,
-                horizon_steps: 12,
-                mode,
-                ..MpcOptions::default()
-            },
-        )?;
-        let stats = run.diagnostics;
-        println!(
-            "{mode:?} MPC final error {:.3} m, position RMSE {:.3} m, {} speed violations, {} iteration-limited updates",
-            stats.final_position_error,
-            stats.position_rmse,
-            stats.speed_violations,
-            stats.iteration_limit_steps,
-        );
-        if let Some(tube) = run.tube {
-            println!(
-                "Tube endpoint radii {:.5} m and {:.5} m/s about the nominal state",
-                tube.position_error, tube.velocity_error,
-            );
-        }
+    println!("Timed waypoints (t s: x, y, z m)");
+    let stamp = |time: f64, point: Position| {
+        let [x, y, z] = point.components();
+        println!("  {time:7.3}: ({x:.3}, {y:.3}, {z:.3})");
+    };
+    if let Some(first) = reference.legs().first() {
+        stamp(first.start_time, first.start);
     }
-
-    let params = VehicleParameters::default();
-    let flight = simulate_vehicle(
-        reference,
-        VehicleState::hover(initial, &params)?,
-        &wind,
-        &params,
-        log_step,
-    )?;
-    let position_rmse =
-        (flight.iter().map(|s| s.position_error.powi(2)).sum::<f64>() / flight.len() as f64).sqrt();
-    let clipped = flight
-        .iter()
-        .filter(|sample| sample.saturated.into_iter().any(|flag| flag))
-        .count();
-    let final_error = flight.last().map_or(0.0, |sample| sample.position_error);
-    println!(
-        "Rigid body final error {final_error:.3} m, position RMSE {position_rmse:.3} m, {clipped} output intervals with rotor clipping",
-    );
+    for leg in reference.legs() {
+        stamp(leg.end_time, leg.goal);
+    }
     Ok(())
 }

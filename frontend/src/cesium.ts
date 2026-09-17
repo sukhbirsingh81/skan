@@ -1,5 +1,5 @@
 import type { GeoPoint, MissionPlan } from './mission';
-import type { TracePoint, Vec3 } from './types';
+import type { Vec3 } from './types';
 
 export interface MapConfig {
   configured: boolean;
@@ -20,7 +20,6 @@ export interface MissionMapController {
   setPicking: (enabled: boolean) => void;
   setSelection: (takeoff: GeoPoint | null, landing: GeoPoint | null) => void;
   setPlan: (plan: MissionPlan | null) => void;
-  setAircraft: (point: TracePoint | null) => void;
   destroy: () => void;
 }
 
@@ -94,12 +93,6 @@ export function localToWorld(C: any, origin: GeoPoint, value: Vec3): any {
   return C.Matrix4.multiplyByPoint(frame, new C.Cartesian3(...value), new C.Cartesian3());
 }
 
-const AIRCRAFT_ICON =
-  'data:image/svg+xml,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g fill="none" stroke="white" stroke-width="9" stroke-linecap="round"><path d="M17 17l30 30M47 17L17 47"/><circle cx="16" cy="16" r="9"/><circle cx="48" cy="16" r="9"/><circle cx="16" cy="48" r="9"/><circle cx="48" cy="48" r="9"/></g><g fill="none" stroke="#1d4ed8" stroke-width="5" stroke-linecap="round"><path d="M17 17l30 30M47 17L17 47"/><circle cx="16" cy="16" r="9"/><circle cx="48" cy="16" r="9"/><circle cx="16" cy="48" r="9"/><circle cx="48" cy="48" r="9"/></g><circle cx="32" cy="32" r="7" fill="#1d4ed8" stroke="white" stroke-width="2"/></svg>',
-  );
-
 /** Google tiles are rendered in place; no tile geometry is extracted for planning. */
 export async function createMissionMap(
   element: HTMLElement,
@@ -124,8 +117,7 @@ export async function createMissionMap(
     picking = false;
   let takeoffMarker: any = null,
     landingMarker: any = null,
-    path: any = null,
-    aircraft: any = null;
+    path: any = null;
   let renderedPlan: MissionPlan | null = null;
   let lastTakeoff = '',
     lastLanding = '';
@@ -288,9 +280,7 @@ export async function createMissionMap(
     setPlan(plan) {
       if (disposed || plan === renderedPlan) return;
       if (path) viewer.entities.remove(path);
-      if (aircraft) viewer.entities.remove(aircraft);
       path = null;
-      aircraft = null;
       renderedPlan = plan;
       if (plan) {
         const positions = plan.reference.map((sample) =>
@@ -312,27 +302,6 @@ export async function createMissionMap(
           duration: 1,
           offset: new C.HeadingPitchRange(0.2, -0.8, Math.max(70, plan.distance * 1.7)),
         });
-      }
-      viewer.scene.requestRender();
-    },
-    setAircraft(point) {
-      if (disposed) return;
-      if (!point || !renderedPlan) {
-        if (aircraft) viewer.entities.remove(aircraft);
-        aircraft = null;
-      } else {
-        const position = localToWorld(C, renderedPlan.origin, point.position);
-        if (!aircraft)
-          aircraft = viewer.entities.add({
-            position,
-            billboard: {
-              image: AIRCRAFT_ICON,
-              width: 38,
-              height: 38,
-              disableDepthTestDistance: Infinity,
-            },
-          });
-        else aircraft.position = position;
       }
       viewer.scene.requestRender();
     },

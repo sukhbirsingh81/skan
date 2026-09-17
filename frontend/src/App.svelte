@@ -4,38 +4,23 @@
   import MissionPanel from './MissionPanel.svelte';
   import {
     acceptPlan,
-    acceptSimulation,
     beginPlanning,
-    beginSimulation,
     canPlan,
-    canSimulate,
     createMission,
     editPoint,
-    expirePlan,
     failMission,
-    finishPlayback,
     missionHint,
     resetMission,
     selectPoint,
-    stopPlayback,
   } from './mission';
   import type { GeoPoint, MissionPoint } from './mission';
-  import { pointAt } from './types';
 
   let mission = createMission();
   let mapReady = false;
   let mapError = '';
   let surfaceMessage = '';
-  let elapsed = 0;
   let request: AbortController | null = null;
-  $: busy = mission.stage === 'planning' || mission.stage === 'simulating';
-  $: playing = mission.stage === 'playing';
-  $: locked = busy || playing;
-  $: flightDuration = mission.result?.trace.at(-1)?.time || 0;
-  $: aircraft =
-    mission.result && ['playing', 'complete'].includes(mission.stage)
-      ? pointAt(mission.result.trace, elapsed)
-      : null;
+  $: locked = mission.stage === 'planning';
 
   function cancelRequest() {
     request?.abort();
@@ -44,21 +29,18 @@
   function startOver() {
     cancelRequest();
     mission = resetMission(mission);
-    elapsed = 0;
     surfaceMessage = '';
   }
   function changePoint(which: MissionPoint) {
     if (locked) return;
     cancelRequest();
     mission = editPoint(mission, which);
-    elapsed = 0;
     surfaceMessage = '';
   }
   function choosePoint(point: GeoPoint) {
     if (!mapReady || locked) return;
     mission = selectPoint(mission, point);
     surfaceMessage = '';
-    elapsed = 0;
   }
   async function post(url: string, body: unknown, signal: AbortSignal) {
     const response = await fetch(url, {
@@ -107,7 +89,6 @@
     if (!mapReady || !canPlan(mission) || locked) return;
     cancelRequest();
     mission = beginPlanning(mission);
-    elapsed = 0;
     surfaceMessage = '';
     const version = mission.version;
     const controller = new AbortController();
@@ -126,64 +107,18 @@
       if (request === controller) request = null;
     }
   }
-  async function simulate() {
-    if (!mapReady || !canSimulate(mission) || locked) return;
-    cancelRequest();
-    mission = beginSimulation(mission);
-    elapsed = 0;
-    surfaceMessage = '';
-    const version = mission.version,
-      planId = mission.plan?.plan_id;
-    const controller = new AbortController();
-    request = controller;
-    try {
-      const data = await post('/api/mission/simulate', { plan_id: planId }, controller.signal);
-      mission = acceptSimulation(mission, version, data);
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        const failure = requestFailure(error);
-        mission =
-          failure.status === 404
-            ? expirePlan(mission, version, failure.message)
-            : failMission(mission, version, failure.message);
-      }
-    } finally {
-      if (request === controller) request = null;
-    }
-  }
-  function stop() {
-    mission = stopPlayback(mission);
-    elapsed = 0;
-  }
-  onMount(() => {
-    let frame = 0,
-      previous = performance.now();
-    const tick = (now: number) => {
-      if (mission.stage === 'playing') {
-        elapsed = Math.min(flightDuration, elapsed + Math.min((now - previous) / 1000, 0.25));
-        if (elapsed >= flightDuration) mission = finishPlayback(mission);
-      }
-      previous = now;
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(frame);
-      cancelRequest();
-    };
-  });
+  onMount(() => cancelRequest);
 </script>
 
 <svelte:head><title>drone-traj · Flight planner</title></svelte:head>
 <header class="app-header">
   <a href="/" class="wordmark">drone-traj</a>
   <span>Flight planner</span>
-  <span class="simulation-label">Simulation</span>
+  <span class="header-label">4D planning</span>
 </header>
 <main class="map-shell" class:picking={mapReady && mission.selecting !== null && !locked}>
   <MissionMap
     {mission}
-    point={aircraft}
     onSelect={choosePoint}
     onReady={() => {
       mapReady = true;
@@ -208,17 +143,7 @@
     </div>
   {/if}
 
-  <MissionPanel
-    {mission}
-    {mapReady}
-    {elapsed}
-    {flightDuration}
-    {startOver}
-    {changePoint}
-    {planRoute}
-    {simulate}
-    {stop}
-  />
+  <MissionPanel {mission} {mapReady} {startOver} {changePoint} {planRoute} />
 
   {#if mapReady}<div class="map-hint" role="status">
       {surfaceMessage || missionHint(mission)}

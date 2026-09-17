@@ -1,8 +1,7 @@
-//! Cross-crate agreement against independently calculated scalar motion.
+//! Agreement of the planned reference with independently calculated scalar motion.
 
 use common::{Acceleration, Limits, Position, Velocity, Waypoint};
 use planner::plan;
-use simulator::simulate;
 use std::error::Error;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -14,7 +13,7 @@ fn point(x: f64, y: f64, z: f64) -> Result<Waypoint, common::Error> {
 }
 
 // Absolute floor for quantities near zero, plus a relative term at larger scales.
-// These fixtures span metres and seconds of order 1–20 and at most tens of steps.
+// These fixtures span metres and seconds of order 1–20.
 fn close(actual: f64, expected: f64) {
     let tolerance = 2e-13 + 2e-13 * expected.abs();
     assert!(
@@ -24,7 +23,7 @@ fn close(actual: f64, expected: f64) {
 }
 
 #[test]
-fn diagonal_execution_matches_independent_scalar_solution() -> TestResult {
+fn diagonal_reference_matches_independent_scalar_solution() -> TestResult {
     // The displacement (-3, 4, 12) has length 13 exactly.
     let start = point(1.0, -2.0, 0.5)?;
     let goal = point(-2.0, 2.0, 12.5)?;
@@ -36,17 +35,17 @@ fn diagonal_execution_matches_independent_scalar_solution() -> TestResult {
     let finish = cruise_end + 1.5;
     close(path.duration(), finish);
     assert_eq!(path.segments().len(), 3);
-    let states = simulate(&path, 0.7)?;
-    assert_eq!(states.first().map(|s| s.time()), Some(0.0));
-    assert_eq!(states.last().map(|s| s.time()), Some(path.duration()));
-    assert!(states.windows(2).all(|s| s[0].time() < s[1].time()));
+    let mut times: Vec<f64> = (0..)
+        .map(|step| f64::from(step) * 0.7)
+        .take_while(|&time| time < path.duration())
+        .chain(path.segments().iter().map(|segment| segment.end_time()))
+        .collect();
+    times.sort_unstable_by(f64::total_cmp);
     for segment in path.segments() {
-        assert!(states.iter().any(|s| s.time() == segment.end_time()));
         assert!(segment.acceleration().norm()? <= limits.max_acceleration());
         assert!(segment.start().velocity().norm()? <= limits.max_speed());
     }
-    for state in states {
-        let t = state.time();
+    for t in times {
         let (travel, speed) = if t <= 1.5 {
             (t * t, 2.0 * t)
         } else if t <= cruise_end {
@@ -56,37 +55,32 @@ fn diagonal_execution_matches_independent_scalar_solution() -> TestResult {
             (13.0 - remaining * remaining, 2.0 * remaining)
         };
         let sample = path.evaluate(t)?;
-        for s in [sample.state, state] {
-            for axis in 0..3 {
-                close(
-                    s.position().components()[axis],
-                    start_p[axis] + travel * direction[axis],
-                );
-                close(s.velocity().components()[axis], speed * direction[axis]);
-            }
+        for axis in 0..3 {
+            close(
+                sample.state.position().components()[axis],
+                start_p[axis] + travel * direction[axis],
+            );
+            close(
+                sample.state.velocity().components()[axis],
+                speed * direction[axis],
+            );
         }
         assert!(sample.acceleration.norm()? <= limits.max_acceleration());
-        assert!(state.velocity().norm()? <= limits.max_speed() + 2e-13);
+        assert!(sample.state.velocity().norm()? <= limits.max_speed() + 2e-13);
     }
     Ok(())
 }
 
 #[test]
-fn triangular_vertical_descent_with_one_large_nominal_step() -> TestResult {
+fn triangular_vertical_descent_reference() -> TestResult {
     let path = plan(
         point(2.0, 3.0, 5.0)?,
         point(2.0, 3.0, 3.0)?,
         Limits::new(8.0, 2.0)?,
     )?;
     close(path.duration(), 2.0);
-    let samples = simulate(&path, 10.0)?;
-    assert_eq!(samples.len(), 3);
-    for (state, (time, z, vz)) in
-        samples
-            .iter()
-            .zip([(0.0, 5.0, 0.0), (1.0, 4.0, -2.0), (2.0, 3.0, 0.0)])
-    {
-        close(state.time(), time);
+    for (time, z, vz) in [(0.0, 5.0, 0.0), (1.0, 4.0, -2.0), (2.0, 3.0, 0.0)] {
+        let state = path.evaluate(time)?.state;
         let [x, y, actual_z] = state.position().components();
         close(x, 2.0);
         close(y, 3.0);
@@ -97,11 +91,11 @@ fn triangular_vertical_descent_with_one_large_nominal_step() -> TestResult {
 }
 
 #[test]
-fn stationary_move_yields_one_state() -> TestResult {
+fn stationary_move_has_no_segments() -> TestResult {
     let p = point(-3.0, 0.0, 4.0)?;
     let path = plan(p, p, Limits::new(2.0, 7.0)?)?;
-    let states = simulate(&path, 0.31)?;
-    assert_eq!(states.as_slice(), &[path.initial()]);
+    assert!(path.segments().is_empty());
+    assert_eq!(path.duration(), 0.0);
     assert_eq!(path.end().position(), p.position);
     assert_eq!(path.end().velocity(), Velocity::ZERO);
     assert_eq!(path.evaluate(0.0)?.acceleration, Acceleration::ZERO);

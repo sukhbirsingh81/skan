@@ -1,9 +1,8 @@
-//! Geographic planning and separate execution through the public mission service.
+//! Geographic 4D planning through the public mission service.
 
 use common::Velocity;
 use drone_app::mission::{
-    Coverage, GeoPoint, MissionError, MissionPlanRequest, MissionService, MissionSimulationRequest,
-    SiteModel,
+    Coverage, GeoPoint, MissionError, MissionPlanRequest, MissionService, SiteModel,
 };
 use planner::advanced::{Bounds, Building, World};
 
@@ -23,14 +22,8 @@ fn selection(longitude_delta: f64) -> MissionPlanRequest {
     }
 }
 
-fn flight_request(plan_id: &str) -> MissionSimulationRequest {
-    MissionSimulationRequest {
-        plan_id: plan_id.to_owned(),
-    }
-}
-
 #[test]
-fn simulates_the_selected_frozen_plan() -> Result<(), Box<dyn std::error::Error>> {
+fn plans_a_time_parameterized_route_between_selections() -> Result<(), Box<dyn std::error::Error>> {
     let service = MissionService::free_space();
     let first = service.plan(selection(0.0001))?;
     let second = service.plan(selection(-0.0002))?;
@@ -40,7 +33,7 @@ fn simulates_the_selected_frozen_plan() -> Result<(), Box<dyn std::error::Error>
     assert!((first.waypoints[0][2] - 0.5).abs() < 1e-9);
     assert!((first.waypoints[1][2] - 30.5).abs() < 1e-9);
     assert!(first.distance > 67.0);
-    assert_ne!(first.plan_id, second.plan_id);
+    assert_ne!(first.waypoints, second.waypoints);
     assert_eq!(first.reference[0].state.time(), 0.0);
     let last = first.reference.last().ok_or("missing final sample")?;
     assert_eq!(last.state.time(), first.duration);
@@ -58,37 +51,10 @@ fn simulates_the_selected_frozen_plan() -> Result<(), Box<dyn std::error::Error>
     let encoded = serde_json::to_value(&first)?;
     assert!(encoded.get("trace").is_none());
     assert!(encoded.get("summary").is_none());
+    assert!(encoded.get("plan_id").is_none());
 
-    let result = service.simulate(flight_request(&first.plan_id))?;
-    assert_eq!(result.plan_id, first.plan_id);
-    assert_eq!(result.trace[0].position, first.waypoints[0]);
-    assert_eq!(result.trace[0].time, 0.0);
-    assert!(
-        result
-            .trace
-            .windows(2)
-            .all(|pair| pair[0].time < pair[1].time)
-    );
-    let final_state = result.trace.last().ok_or("missing final state")?;
-    assert_eq!(
-        final_state.reference_position,
-        last.state.position().components()
-    );
-    assert!(final_state.time > first.duration);
-    assert!(
-        result
-            .trace
-            .iter()
-            .any(|sample| sample.position_error > 1e-8)
-    );
-    assert!(result.summary.final_position_error < 0.1);
-    assert_eq!(result.summary.recorded_collision_segments, 0);
-
-    let repeat = service.simulate(flight_request(&first.plan_id))?;
-    assert_eq!(
-        serde_json::to_value(&result)?,
-        serde_json::to_value(&repeat)?
-    );
+    let repeat = service.plan(selection(0.0001))?;
+    assert_eq!(encoded, serde_json::to_value(&repeat)?);
     Ok(())
 }
 
@@ -132,10 +98,6 @@ fn rejects_invalid_or_unsupported_map_selections() {
             Err(MissionError::Invalid(_))
         ));
     }
-    assert!(matches!(
-        service.simulate(flight_request("missing")),
-        Err(MissionError::UnknownPlan)
-    ));
     let unconfigured = MissionService::unavailable("No planning model configured.");
     assert!(matches!(
         unconfigured.plan(selection(0.0001)),

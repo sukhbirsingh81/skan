@@ -204,7 +204,7 @@ test('missing depth, invalid coordinates and unsupported picking are rejected', 
   assert.equal(pickGoogleSurface(scene, tile, {}, sdk), null);
 });
 
-test('ion path and aircraft use plan ENU coordinates and refresh together', async () => {
+test('ion route path uses plan ENU coordinates and refreshes with the plan', async () => {
   const { sdk, calls, callbacks } = fixture();
   const map = await createMissionMap(
     {},
@@ -230,13 +230,8 @@ test('ion path and aircraft use plan ENU coordinates and refresh together', asyn
     path.polyline.positions,
     [start, end].map((xyz) => ({ origin, offset: new Vector(...xyz) })),
   );
-  map.setAircraft({ position: start });
-  const aircraft = [...calls.entities].find((entity) => entity.billboard);
-  map.setAircraft({ position: end });
-  assert.deepEqual(aircraft.position, path.polyline.positions[1]);
   map.setPlan({ ...plan, origin: initial });
   assert.equal(calls.entities.has(path), false);
-  assert.equal(calls.entities.has(aircraft), false);
   assert.equal(calls.entities.size, 2);
   map.setSelection(null, null);
   map.setPlan(null);
