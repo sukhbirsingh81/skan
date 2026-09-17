@@ -1,12 +1,11 @@
 # Operator map and mission workflow
 
-The operator screen contains only three steps:
+The operator screen contains only two steps:
 
 1. Click a visible map surface to select takeoff, then landing.
-2. Press **Plan route**. The Rust planner returns a route; simulation has not started.
-3. Press **Simulate**. The simulator executes that stored route and the viewer plays the returned flight.
+2. Press **Plan route**. The Rust planner returns a timed route, which the map draws with its length and planned duration.
 
-**Change** replaces one selected point and clears the previous route. **Start over** cancels pending requests and clears both points. **Stop simulation** ends playback while retaining the route. Expired plans can be planned again without reselecting points. The numerical research scenarios remain available through the CLI rather than operator settings.
+**Change** replaces one selected point and clears the previous route. **Start over** cancels pending requests and clears both points. After an error, **Plan route** can be retried without reselecting points. The numerical research scenarios remain available through the CLI rather than operator settings.
 
 ## Administrator: map access
 
@@ -16,7 +15,7 @@ The preferred integration uses a Cesium ion token with Google Photorealistic 3D 
 
 For local development, copy `.env.example` to `.env` in the repository root and set `DRONE_CESIUM_ION_TOKEN` there. The server loads it automatically; `.env` is ignored by Git. Use file permissions such as `chmod 600 .env`. Existing process environment variables take precedence, including explicitly empty values. Restart the server after editing the file. Values are literal, with optional matching quotes; shell commands and variable interpolation are never evaluated. Invalid assignments are reported by line number without printing their contents.
 
-The example enables the explicitly labeled free-space simulation. Configure `DRONE_SITE_MODEL` for independent building-aware planning.
+The example enables the explicitly labeled free-space demonstration. Configure `DRONE_SITE_MODEL` for independent building-aware planning.
 
 Alternatively, for a development session in Bash, read the token without echoing it:
 
@@ -60,9 +59,9 @@ For a free-space interface demonstration without independent building data, an a
 export DRONE_ALLOW_FREE_SPACE=1
 ```
 
-The operator sees **Free-space simulation. Buildings are not checked.** A site model takes precedence over this flag, and an invalid site file does not silently fall back. With neither setting the planner stays unavailable. Visible photorealistic buildings alone do not enable collision avoidance.
+The operator sees **Free-space demonstration. Buildings are not checked.** A site model takes precedence over this flag, and an invalid site file does not silently fall back. With neither setting the planner stays unavailable. Visible photorealistic buildings alone do not enable collision avoidance.
 
-Map selections supply geodetic surface annotations, including the picked height. The mission uses a 0.5 m local-up offset for the modeled center. The independent airspace and building data must cover the chosen points and ascent/descent. Incompatible or blocked selections fail explicitly; the service does not infer terrain from the Google mesh. This prototype is a simulation, not a terrain-clearance-certified flight controller.
+Map selections supply geodetic surface annotations, including the picked height. The mission uses a 0.5 m local-up offset for the modeled center. The independent airspace and building data must cover the chosen points and ascent/descent. Incompatible or blocked selections fail explicitly; the service does not infer terrain from the Google mesh. This prototype is a planning tool, not a terrain-clearance-certified flight system.
 
 ## Start the local application
 
@@ -79,13 +78,12 @@ Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs 
 ## Developer contract
 
 - `GET /api/map-config` returns the selected browser credential and initial camera settings. Do not log this response.
-- `POST /api/mission/plan` accepts `{ "takeoff": { "longitude": ..., "latitude": ..., "height": ... }, "landing": { ... } }`. It returns an opaque `plan_id`, exact ENU `origin`, reference samples, waypoints, distance, duration and geometry coverage. It returns no simulated trace.
-- `POST /api/mission/simulate` accepts `{ "plan_id": "..." }`. It executes the frozen route and returns its trace and summary with the same ID. Plans expire after 30 minutes or eviction by 16 newer entries; unknown IDs return 404.
+- `POST /api/mission/plan` accepts `{ "takeoff": { "longitude": ..., "latitude": ..., "height": ... }, "landing": { ... } }`. It returns the exact ENU `origin`, time-stamped reference samples, waypoints, distance, duration, geometry coverage and site label. Planning is stateless; the same request yields the same route.
 
-Selections must be at least 1 m apart, within 300 m horizontally and 100 m vertically. The fixed simulation profile uses a 30 m cruise rise above the higher endpoint, with 3 m/s and 2 m/s² plant caps and conservative reference allocations. The service rejects routes beyond its workload limits. These are administrator/developer assumptions, not extra operator choices.
+Selections must be at least 1 m apart, within 300 m horizontally and 100 m vertically. The fixed planning profile uses a 30 m cruise rise above the higher endpoint, with 3 m/s and 2 m/s² vehicle caps and conservative reference allocations. The service rejects routes beyond its workload limits. These are administrator/developer assumptions, not extra operator choices.
 
-The map converts reference and plant samples using the exact plan origin and ENU transform, with `ArcType.NONE` for the displayed polyline. Only a rendered Google tileset surface may be picked. Request versions and aborts prevent old replies from reviving cleared routes or starting a different flight.
+The map converts reference samples using the exact plan origin and ENU transform, with `ArcType.NONE` for the displayed polyline. Only a rendered Google tileset surface may be picked. Request versions and aborts prevent old replies from reviving cleared routes.
 
 ## Verification scope
 
-Tests cover WGS84/ENU projection, plan caching and expiry, independent geometry checks, separate in-memory HTTP operations, mission transitions and late replies, and a fake Cesium renderer including loading and cleanup failures.
+Tests cover WGS84/ENU projection, independent geometry checks, in-memory HTTP operations, mission transitions and late replies, and a fake Cesium renderer including loading and cleanup failures.
