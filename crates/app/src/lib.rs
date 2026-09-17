@@ -2,6 +2,7 @@
 
 pub mod map_config;
 pub mod mission;
+pub mod settings;
 
 use common::{Acceleration, Limits, Position, Reference, Sample, State, Velocity, WindField};
 use planner::advanced::{

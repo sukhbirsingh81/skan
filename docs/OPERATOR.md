@@ -14,7 +14,11 @@ Configure credentials on the server process before launching it. They are runtim
 
 The preferred integration uses a Cesium ion token with Google Photorealistic 3D Tiles enabled. Check that the account is eligible for that content. A direct Google key with Map Tiles API enabled is also supported. [Cesium setup](https://cesium.com/learn/cesiumjs-learn/cesiumjs-photorealistic-3d-tiles/) · [Google setup](https://developers.google.com/maps/documentation/tile/get-api-key)
 
-For a development session in Bash, read the token without echoing it:
+For local development, copy `.env.example` to `.env` in the repository root and set `DRONE_CESIUM_ION_TOKEN` there. The server loads it automatically; `.env` is ignored by Git. Use file permissions such as `chmod 600 .env`. Existing process environment variables take precedence, including explicitly empty values. Restart the server after editing the file. Values are literal, with optional matching quotes; shell commands and variable interpolation are never evaluated. Invalid assignments are reported by line number without printing their contents.
+
+The example enables the explicitly labeled free-space simulation. Configure `DRONE_SITE_MODEL` for independent building-aware planning.
+
+Alternatively, for a development session in Bash, read the token without echoing it:
 
 ```sh
 read -r -s -p 'Cesium ion token: ' DRONE_CESIUM_ION_TOKEN

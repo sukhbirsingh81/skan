@@ -26,7 +26,7 @@ There are no model, optimizer, wind or numerical settings in the operator panel.
 
 An administrator configures an eligible Cesium ion token or Google Map Tiles API key, plus independently supplied site geometry. An explicit free-space demonstration is available when building data is not configured and is labeled accordingly. The photorealistic map is not silently treated as a collision model. See the [map setup and operator guide](docs/OPERATOR.md).
 
-With Node 22+ and runtime map/site settings configured:
+With Node 22+ and map/site settings configured in an ignored project-root `.env` (copy `.env.example`) or the process environment:
 
 ```sh
 npm --prefix frontend ci

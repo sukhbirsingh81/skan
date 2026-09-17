@@ -1,7 +1,6 @@
 //! Small, bounded HTTP listener for the local mission and scenario runner.
 
 use std::{
-    env,
     fs::File,
     io::{self, BufReader, Read, Write},
     net::{IpAddr, SocketAddr, TcpListener, TcpStream},
@@ -15,7 +14,7 @@ use drone_app::{
     SCHEMA_VERSION, ScenarioRequest,
     map_config::browser_config,
     mission::{MissionError, MissionService},
-    presets, run_scenario,
+    presets, run_scenario, settings,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -70,13 +69,13 @@ pub(crate) fn serve(address: SocketAddr, static_dir: &Path) -> io::Result<()> {
 }
 
 fn configure_missions() -> MissionService {
-    if let Some(path) = env::var_os("DRONE_SITE_MODEL") {
+    if let Some(path) = settings::value("DRONE_SITE_MODEL").filter(|path| !path.is_empty()) {
         return MissionService::load_site_model(Path::new(&path)).unwrap_or_else(|error| {
             eprintln!("{error}");
             MissionService::unavailable("The configured site model could not be loaded.")
         });
     }
-    if env::var("DRONE_ALLOW_FREE_SPACE").is_ok_and(|value| value == "1") {
+    if settings::value("DRONE_ALLOW_FREE_SPACE").is_some_and(|value| value == "1") {
         return MissionService::free_space();
     }
     MissionService::unavailable(

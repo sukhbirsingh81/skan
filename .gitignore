@@ -3,3 +3,6 @@
 /frontend/dist/
 /frontend/.svelte-kit/
 /artifacts/
+.env
+.env.*
+!.env.example

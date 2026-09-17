@@ -1,7 +1,7 @@
 //! Runtime browser-map settings. Credentials never enter the source or build bundle.
 
+use crate::settings;
 use serde::Serialize;
-use std::env;
 
 /// Initial camera target in WGS84 longitude/latitude degrees and ellipsoid metres.
 #[derive(Clone, Copy, Serialize)]
@@ -38,11 +38,11 @@ pub struct BrowserMapConfig {
 /// Google key; no credential is embedded during frontend compilation.
 pub fn browser_config() -> BrowserMapConfig {
     from_values(
-        env::var("DRONE_CESIUM_ION_TOKEN").ok(),
-        env::var("DRONE_GOOGLE_MAPS_API_KEY").ok(),
-        env::var("DRONE_MAP_LONGITUDE").ok(),
-        env::var("DRONE_MAP_LATITUDE").ok(),
-        env::var("DRONE_MAP_HEIGHT").ok(),
+        settings::value("DRONE_CESIUM_ION_TOKEN"),
+        settings::value("DRONE_GOOGLE_MAPS_API_KEY"),
+        settings::value("DRONE_MAP_LONGITUDE"),
+        settings::value("DRONE_MAP_LATITUDE"),
+        settings::value("DRONE_MAP_HEIGHT"),
     )
 }
 

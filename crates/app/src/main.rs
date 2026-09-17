@@ -65,6 +65,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     if let Some(address) = address {
+        drone_app::settings::validate_local_file()?;
         if scenario.is_some() || controller.is_some() || output.is_some() {
             return Err(invalid("--serve must be used by itself.").into());
         }
