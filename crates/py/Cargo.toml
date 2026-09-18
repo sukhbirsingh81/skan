@@ -1,0 +1,20 @@
+[package]
+name = "drone-traj-py"
+description = "PyO3 bindings that expose the Rust planning core to the Python services."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+drone-app = { path = "../app" }
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
+serde.workspace = true
+serde_json.workspace = true
