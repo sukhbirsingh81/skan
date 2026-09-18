@@ -13,6 +13,10 @@ npm --prefix frontend run check
 npm --prefix frontend run test
 npm --prefix frontend run format:check
 npm --prefix frontend run build
+uv sync --locked
+uv run --locked ruff check python
+uv run --locked ruff format --check python
+uv run --locked pytest -q
 ```
 
 The Rust tests exercise the following cases.
@@ -41,4 +45,10 @@ The example and preset outcomes in [Scenarios](SCENARIOS.md) come from the plann
 
 The frontend suite contains 16 checks: eight mission-state checks and eight map-adapter checks. Mission tests cover endpoint progression, planning, edits/reset and stale replies, retry after errors, and malformed responses. Adapter tests exercise a fake Cesium SDK: genuine surface picking gates, ENU origin use, credential/provider options and credit flags, unavailable depth/WebGL, cancellation, late results, tile failures and the loading deadline. These are not live SDK rendering tests.
 
-The Rust mission tests cover WGS84/ENU frame projection, invalid or too-distant selections, independent site geometry, deterministic repeat planning, and in-memory HTTP planning, including the absence of the removed simulate endpoint. Runtime map settings are checked without embedding a demo key or changing global process environment in tests.
+The Rust mission tests cover WGS84/ENU frame projection, invalid or too-distant selections, independent site geometry, deterministic repeat planning, and deterministic repeat planning.
+
+The 30 Python tests check three things:
+
+- **The compiled bindings:** they match the Rust contract, including the urban preset timing, typed exceptions and byte-identical repeat plans.
+- **Both FastAPI services:** each is exercised directly, and the BFF is also tested forwarding to an in-process planner. The tests cover loopback Host enforcement, the 64 KiB body limit, 415 and 405 responses, the absence of the removed simulate endpoint, the unavailable planner and an unreachable planner.
+- **Local settings and map configuration:** these are checked without embedding a demo key.

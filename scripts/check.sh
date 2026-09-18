@@ -14,4 +14,6 @@ npm --prefix frontend test
 npm --prefix frontend run format:check
 npm --prefix frontend run build
 uv sync --locked
+uv run --locked ruff check python
+uv run --locked ruff format --check python
 uv run --locked pytest -q

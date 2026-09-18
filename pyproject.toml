@@ -7,10 +7,14 @@ name = "drone-traj"
 version = "0.1.0"
 description = "4D drone route planning: Rust numerical core with Python services."
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+  "fastapi>=0.120",
+  "httpx2>=2.16",
+  "uvicorn[standard]>=0.38",
+]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.14"]
 
 [tool.maturin]
 manifest-path = "crates/py/Cargo.toml"
@@ -27,6 +31,13 @@ cache-keys = [
   { file = "crates/**/*.rs" },
   { file = "crates/**/Cargo.toml" },
 ]
+
+[tool.ruff]
+line-length = 100
+src = ["python"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]

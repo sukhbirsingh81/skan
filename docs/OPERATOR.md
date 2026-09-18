@@ -3,17 +3,17 @@
 The operator screen contains only two steps:
 
 1. Click a visible map surface to select takeoff, then landing.
-2. Press **Plan route**. The Rust planner returns a timed route, which the map draws with its length and planned duration.
+2. Press **Plan route**. The planner service returns a timed route, which the map draws with its length and planned duration.
 
 **Change** replaces one selected point and clears the previous route. **Start over** cancels pending requests and clears both points. After an error, **Plan route** can be retried without reselecting points. The numerical research scenarios remain available through the CLI rather than operator settings.
 
 ## Administrator: map access
 
-Configure credentials on the server process before launching it. They are runtime settings, not frontend build variables. They are deliberately absent from Git, the source bundle and operator forms. A browser renderer necessarily receives its scoped token/key; restrict it to the intended local web origin and the needed provider resources. Do not paste credentials into commits or issue descriptions.
+Configure credentials on the service processes before launching them. They are runtime settings, not frontend build variables. They are deliberately absent from Git, the source bundle and operator forms. A browser renderer necessarily receives its scoped token/key; restrict it to the intended local web origin and the needed provider resources. Do not paste credentials into commits or issue descriptions.
 
 The preferred integration uses a Cesium ion token with Google Photorealistic 3D Tiles enabled. Check that the account is eligible for that content. A direct Google key with Map Tiles API enabled is also supported. [Cesium setup](https://cesium.com/learn/cesiumjs-learn/cesiumjs-photorealistic-3d-tiles/) · [Google setup](https://developers.google.com/maps/documentation/tile/get-api-key)
 
-For local development, copy `.env.example` to `.env` in the repository root and set `DRONE_CESIUM_ION_TOKEN` there. The server loads it automatically; `.env` is ignored by Git. Use file permissions such as `chmod 600 .env`. Existing process environment variables take precedence, including explicitly empty values. Restart the server after editing the file. Values are literal, with optional matching quotes; shell commands and variable interpolation are never evaluated. Invalid assignments are reported by line number without printing their contents.
+For local development, copy `.env.example` to `.env` in the repository root and set `DRONE_CESIUM_ION_TOKEN` there. The services load it automatically from their working directory, or from the path in `DRONE_ENV_FILE`; `.env` is ignored by Git. Use file permissions such as `chmod 600 .env`. Existing process environment variables take precedence, including explicitly empty values. Restart the services after editing the file. Values are literal, with optional matching quotes; shell commands and variable interpolation are never evaluated. Invalid assignments are reported by line number without printing their contents.
 
 The example enables the explicitly labeled free-space demonstration. Configure `DRONE_SITE_MODEL` for independent building-aware planning.
 
@@ -70,14 +70,24 @@ After installing dependencies once, build and start from the repository root:
 ```sh
 npm --prefix frontend ci
 npm --prefix frontend run build
-cargo run --locked -p drone-app -- --serve 8080
+sh scripts/serve.sh 8080
 ```
+
+This starts the planner service on `127.0.0.1:8081` and the BFF on `127.0.0.1:8080`. To run them separately, for example under a process manager, start each with uvicorn from the repository root:
+
+```sh
+uv run uvicorn drone_traj.planner_service:create_app --factory --host 127.0.0.1 --port 8081
+DRONE_PLANNER_URL=http://127.0.0.1:8081 \
+  uv run uvicorn drone_traj.bff:create_app --factory --host 127.0.0.1 --port 8080
+```
+
+The planner reads `DRONE_SITE_MODEL` and `DRONE_ALLOW_FREE_SPACE`. The BFF reads the map settings, `DRONE_PLANNER_URL` (default `http://127.0.0.1:8081`) and `DRONE_STATIC_DIR` (default `frontend/dist`). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
 
 Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs internet access and eligible credentials. A failed provider load is shown as a map error; there is no substitute fake city or ellipsoid workflow. The loading deadline is 30 seconds, and unsupported depth picking produces a browser error rather than silently accepting sky clicks. Reload after correcting access settings.
 
 ## Developer contract
 
-- `GET /api/map-config` returns the selected browser credential and initial camera settings. Do not log this response.
+- `GET /api/map-config` (BFF only) returns the selected browser credential and initial camera settings. Do not log this response.
 - `POST /api/mission/plan` accepts `{ "takeoff": { "longitude": ..., "latitude": ..., "height": ... }, "landing": { ... } }`. It returns the exact ENU `origin`, time-stamped reference samples, waypoints, distance, duration, geometry coverage and site label. Planning is stateless; the same request yields the same route.
 
 Selections must be at least 1 m apart, within 300 m horizontally and 100 m vertically. The fixed planning profile uses a 30 m cruise rise above the higher endpoint, with 3 m/s and 2 m/s² vehicle caps and conservative reference allocations. The service rejects routes beyond its workload limits. These are administrator/developer assumptions, not extra operator choices.
@@ -86,4 +96,4 @@ The map converts reference samples using the exact plan origin and ENU transform
 
 ## Verification scope
 
-Tests cover WGS84/ENU projection, independent geometry checks, in-memory HTTP operations, mission transitions and late replies, and a fake Cesium renderer including loading and cleanup failures.
+Tests cover WGS84/ENU projection, independent geometry checks, both FastAPI services wired together in process, mission transitions and late replies, and a fake Cesium renderer including loading and cleanup failures.

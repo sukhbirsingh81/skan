@@ -1,6 +1,7 @@
 """The compiled Rust core behaves the same through the Python bindings."""
 
 import json
+
 import pytest
 
 import drone_traj
@@ -44,4 +45,3 @@ def test_mission_plans_are_deterministic_bytes():
     assert plan["coverage"] == "free_space"
     assert len(plan["waypoints"]) == 4
     assert plan["reference"][-1]["state"]["time"] == plan["duration"]
-

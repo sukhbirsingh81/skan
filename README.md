@@ -1,6 +1,6 @@
 # drone-traj
 
-A Rust workspace for planning 4D multirotor trajectories: collision-checked routes in space, timed as smooth references with explicit speed, acceleration and mean-wind bounds. A simple Cesium map lets an operator choose takeoff and landing and plan a route. Research scenarios and JSON export are available through the CLI.
+Planning for 4D multirotor trajectories: collision-checked routes in space, timed as smooth references with explicit speed, acceleration and mean-wind bounds. The numerical core is a Rust workspace. Python FastAPI services expose it over HTTP: a planner backend and a backend for frontend (BFF) that serves a simple Cesium map, where an operator chooses takeoff and landing and plans a route. Research scenarios and JSON export are available through the CLI and the API.
 
 The project currently concentrates on 4D planning. Tracking (point-mass and tube MPC) and the rigid-body vehicle model have been set aside for now. That code is preserved unchanged on the `archive/simulator-mpc` branch.
 
@@ -27,15 +27,34 @@ There are no model, wind or numerical settings in the operator panel. Changing p
 
 An administrator configures an eligible Cesium ion token or Google Map Tiles API key, plus independently supplied site geometry. An explicit free-space demonstration is available when building data is not configured and is labeled accordingly. The photorealistic map is not silently treated as a collision model. See the [map setup and operator guide](docs/OPERATOR.md).
 
-With Node 22+ and map/site settings configured in an ignored project-root `.env` (copy `.env.example`) or the process environment:
+With Node 22+, [uv](https://docs.astral.sh/uv/) and map/site settings configured in an ignored project-root `.env` (copy `.env.example`) or the process environment:
 
 ```sh
 npm --prefix frontend ci
 npm --prefix frontend run build
-cargo run --locked -p drone-app -- --serve 8080
+sh scripts/serve.sh 8080
 ```
 
-Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The numerical libraries and CLI remain usable without the map. The local service also provides the research `GET /api/scenarios` and `POST /api/run` endpoints; `run` plans a scenario and returns its sampled reference.
+`uv` builds the Rust extension with maturin on first sync, so Cargo must be on `PATH`. The script starts the planner service on port 8081 and the BFF on 8080, both bound to loopback. Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The numerical libraries and CLI remain usable without the map. The BFF also forwards the research `GET /api/scenarios` and `POST /api/run` endpoints; `run` plans a scenario and returns its sampled reference.
+
+## Services and the Rust–Python boundary
+
+| Service | Module | Responsibility |
+| --- | --- | --- |
+| Planner backend | `drone_traj.planner_service` | Research and mission planning API over the Rust core; holds the site-model configuration |
+| BFF | `drone_traj.bff` | Serves the built frontend and runtime map settings; validates requests at the edge and forwards API calls to the planner |
+
+The Rust core is compiled into the Python extension module `drone_traj._core` with [PyO3](https://pyo3.rs) and built by [maturin](https://www.maturin.rs). PyO3 plays the role for Rust that pybind11 plays for C++: native functions, classes and exceptions defined in Rust, with no hand-written C ABI. The extension targets the stable ABI for Python 3.11 and later (`abi3-py311`), so one wheel serves every supported interpreter. Request bodies cross the boundary as JSON bytes and Rust's serialized output is returned unchanged, so Python never builds objects for the reference arrays. Rust releases the GIL while it parses, plans and serializes, and the planner runs up to four computations in parallel on worker threads. It answers 503 when all four are busy.
+
+```python
+import drone_traj
+
+output = drone_traj.run_scenario({"goal": [4, 3, 3]})
+planner = drone_traj.MissionPlanner.free_space()
+plan = planner.plan_json(b'{"takeoff": {...}, "landing": {...}}')
+```
+
+Errors raise `MalformedRequest`, `InvalidRequest`, `PlanningUnavailable` or `PlanningFailed`, which are subclasses of `PlanningError`. The services map them to 400, 422, 503 and 500.
 
 ## Models and boundaries
 
@@ -55,7 +74,9 @@ The planner guarantees clearance for the reference centerline against the stated
 | --- | --- |
 | `common` | Validated quantities, reference interface and wind model |
 | `planner` | Baseline and quintic references, geometry, route search and mean-wind certificates |
-| `drone-app` | Validated scenarios, JSON export, geographic missions and local HTTP |
+| `drone-app` | Validated scenarios, JSON export and geographic missions |
+| `drone-traj-py` | PyO3 bindings that build the `drone_traj._core` extension |
+| `python/drone_traj` | FastAPI planner service, BFF, local settings and map configuration |
 | `frontend` | Simple operator steps, photorealistic map picking and route display |
 
 [Architecture decisions](CONTEXT.md) · [Methods, equations and primary references](docs/METHODS.md) · [Validation scope](docs/VALIDATION.md)
@@ -70,6 +91,10 @@ npm --prefix frontend run check
 npm --prefix frontend test
 npm --prefix frontend run format:check
 npm --prefix frontend run build
+uv sync --locked
+uv run --locked ruff check python
+uv run --locked ruff format --check python
+uv run --locked pytest -q
 ```
 
 After installing frontend dependencies, `sh scripts/check.sh` runs the full set, including both examples and public API documentation.

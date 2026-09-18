@@ -1,0 +1,94 @@
+"""Backend for frontend: serves the operator UI and its runtime map settings,
+and forwards API calls to the planner service.
+
+The BFF validates framing at the edge, then streams bodies to the planner and
+returns its status and JSON unchanged. Run with
+`uvicorn drone_traj.bff:create_app --factory`.
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import httpx2 as httpx
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse
+
+from drone_traj import settings, web
+from drone_traj.map_config import browser_config
+
+DEFAULT_PLANNER = "http://127.0.0.1:8081"
+ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/app.css": ("app.css", "text/css; charset=utf-8"),
+}
+TIMEOUT = httpx.Timeout(30.0, connect=2.0)
+
+
+def create_app(
+    planner_url: str | None = None,
+    static_dir: Path | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> FastAPI:
+    """Builds the BFF. `transport` lets tests route calls to an in-process planner."""
+    settings.local_values()
+    planner_url = planner_url or settings.value("DRONE_PLANNER_URL") or DEFAULT_PLANNER
+    assets = static_dir or Path(settings.value("DRONE_STATIC_DIR") or "frontend/dist")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        async with httpx.AsyncClient(
+            base_url=planner_url, transport=transport, timeout=TIMEOUT
+        ) as client:
+            app.state.planner = client
+            yield
+
+    app = web.create(
+        "drone-traj BFF", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+    )
+
+    async def forward(request: Request, body: bytes | None = None) -> Response:
+        client: httpx.AsyncClient = request.app.state.planner
+        headers = {"content-type": web.JSON} if body is not None else {}
+        try:
+            upstream = await client.request(
+                request.method, request.url.path, content=body, headers=headers
+            )
+        except httpx.TimeoutException as error:
+            raise web.ApiError(504, "The planning service did not respond in time.") from error
+        except httpx.HTTPError as error:
+            raise web.ApiError(502, "The planning service is unavailable.") from error
+        return Response(upstream.content, upstream.status_code, media_type=web.JSON)
+
+    @app.get("/api/map-config")
+    async def map_config() -> dict[str, object]:
+        return browser_config()
+
+    @app.get("/api/health")
+    @app.get("/api/scenarios")
+    async def forward_get(request: Request) -> Response:
+        return await forward(request)
+
+    @app.post("/api/run")
+    @app.post("/api/mission/plan")
+    async def forward_post(request: Request) -> Response:
+        return await forward(request, await web.json_body(request))
+
+    def asset(name: str, media_type: str):
+        async def serve() -> FileResponse:
+            path = assets / name
+            if not path.is_file():
+                raise web.ApiError(
+                    404,
+                    "Dashboard asset is missing. Build the frontend in its repository directory.",
+                )
+            return FileResponse(path, media_type=media_type)
+
+        return serve
+
+    for route, (name, media_type) in ASSETS.items():
+        app.add_api_route(route, asset(name, media_type), methods=["GET"], include_in_schema=False)
+
+    return app

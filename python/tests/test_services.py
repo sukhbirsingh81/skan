@@ -1,0 +1,128 @@
+"""The planner service and the BFF, wired together in process."""
+
+import json
+
+import httpx2 as httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from drone_traj import bff, planner_service
+from drone_traj._core import MissionPlanner
+from drone_traj.web import loopback_host
+
+SELECTION = json.dumps(
+    {
+        "takeoff": {"latitude": 0, "longitude": 0, "height": 0},
+        "landing": {"latitude": 0, "longitude": 0.00005, "height": 0},
+    }
+)
+LOCAL = {"host": "127.0.0.1:8080"}
+
+
+@pytest.fixture
+def planner():
+    return TestClient(
+        planner_service.create_app(MissionPlanner.free_space()), base_url="http://127.0.0.1:8081"
+    )
+
+
+@pytest.fixture
+def frontend(tmp_path):
+    (tmp_path / "index.html").write_text("<!doctype html>")
+    upstream = planner_service.create_app(MissionPlanner.free_space())
+    app = bff.create_app("http://127.0.0.1:8081", tmp_path, httpx.ASGITransport(app=upstream))
+    with TestClient(app, base_url="http://127.0.0.1:8080") as client:
+        yield client
+
+
+def post(client, path, body, content_type="application/json"):
+    return client.post(path, content=body, headers={"content-type": content_type})
+
+
+@pytest.mark.parametrize(
+    ("host", "allowed"),
+    [
+        ("localhost", True),
+        ("LOCALHOST:8080", True),
+        ("127.0.0.1:8080", True),
+        ("127.5.0.1", True),
+        ("[::1]:8080", True),
+        ("::1", True),
+        ("localhost:", False),
+        ("localhost:99999", False),
+        ("example.test", False),
+        ("10.0.0.1:8080", False),
+        ("[::1", False),
+    ],
+)
+def test_loopback_hosts(host, allowed):
+    assert loopback_host(host) is allowed
+
+
+@pytest.mark.parametrize("client_name", ["planner", "frontend"])
+def test_research_api_through_both_services(client_name, request):
+    client = request.getfixturevalue(client_name)
+    health = client.get("/api/health")
+    assert health.json()["status"] == "ok"
+    assert health.headers["cache-control"] == "no-store"
+    assert health.headers["x-content-type-options"] == "nosniff"
+    assert client.get("/api/scenarios").json()[0]["id"] == "clear"
+    run = post(client, "/api/run", '{"goal":[4,3,3]}')
+    assert run.status_code == 200
+    assert run.json()["reference"][0]["state"]["time"] == 0.0
+    assert "trace" not in run.json()
+    for body, status in [('{"unknown":0}', 400), ('{"sample_interval":0.001}', 422)]:
+        response = post(client, "/api/run", body)
+        assert response.status_code == status
+        assert isinstance(response.json()["error"], str)
+
+
+@pytest.mark.parametrize("client_name", ["planner", "frontend"])
+def test_mission_plan_and_edge_validation(client_name, request):
+    client = request.getfixturevalue(client_name)
+    plan = post(client, "/api/mission/plan", SELECTION)
+    assert plan.status_code == 200
+    assert "plan_id" not in plan.json()
+    assert plan.json()["coverage"] == "free_space"
+    assert post(client, "/api/mission/plan", "{}").status_code == 400
+    assert post(client, "/api/mission/plan", SELECTION, "text/plain").status_code == 415
+    assert post(client, "/api/run", " " * (64 * 1024 + 1)).status_code == 413
+    assert post(client, "/api/mission/simulate", SELECTION).status_code == 404
+    missing = client.get("/api/mission/plan")
+    assert missing.status_code == 405
+    assert missing.json() == {"error": "Method is unavailable for this endpoint."}
+    foreign = client.get("/api/health", headers={"host": "example.test"})
+    assert foreign.status_code == 400
+    assert foreign.json() == {"error": "A loopback Host is required."}
+
+
+def test_unconfigured_mission_planning_is_unavailable():
+    client = TestClient(
+        planner_service.create_app("No planning model configured."), base_url="http://localhost"
+    )
+    response = post(client, "/api/mission/plan", SELECTION)
+    assert response.status_code == 503
+    assert response.json() == {"error": "No planning model configured."}
+
+
+def test_bff_serves_exact_assets_and_map_config(frontend, monkeypatch):
+    monkeypatch.setenv("DRONE_CESIUM_ION_TOKEN", "")
+    monkeypatch.setenv("DRONE_GOOGLE_MAPS_API_KEY", "")
+    index = frontend.get("/")
+    assert index.status_code == 200
+    assert index.headers["content-type"].startswith("text/html")
+    assert frontend.get("/app.js").status_code == 404
+    assert frontend.get("/../pyproject.toml").status_code == 404
+    assert frontend.get("/api/map-config").json()["configured"] is False
+    assert frontend.get("/docs").status_code == 404
+
+
+def test_bff_reports_an_unreachable_planner(tmp_path):
+    def refuse(request):
+        raise httpx.ConnectError("refused", request=request)
+
+    app = bff.create_app("http://127.0.0.1:9", tmp_path, httpx.MockTransport(refuse))
+    with TestClient(app, base_url="http://127.0.0.1:8080") as client:
+        response = post(client, "/api/mission/plan", SELECTION)
+    assert response.status_code == 502
+    assert response.json() == {"error": "The planning service is unavailable."}

@@ -1,14 +1,11 @@
-//! Command-line scenario planner and local map server.
-
-mod http;
+//! Command-line scenario planner. The HTTP services are the Python packages
+//! `drone_traj.planner_service` and `drone_traj.bff`.
 
 use std::{
     env,
     error::Error,
     fs::File,
     io::{self, BufWriter, Write},
-    net::{Ipv4Addr, SocketAddr},
-    path::PathBuf,
     process::ExitCode,
 };
 
@@ -17,7 +14,6 @@ use drone_app::{presets, run_scenario};
 const USAGE: &str = "\
 Usage:
   drone-app [--scenario clear|urban|wind] [--output FILE]
-  drone-app --serve PORT|LOOPBACK:PORT
 
 The default scenario is urban. JSON is written to standard output unless --output is supplied.";
 
@@ -34,7 +30,6 @@ fn main() -> ExitCode {
 fn run() -> Result<(), Box<dyn Error>> {
     let mut scenario = None;
     let mut output = None;
-    let mut address = None;
     let mut args = env::args_os().skip(1);
     while let Some(flag) = args.next() {
         let slot = match flag.to_str() {
@@ -44,7 +39,6 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
             Some("--scenario") => &mut scenario,
             Some("--output") => &mut output,
-            Some("--serve") => &mut address,
             _ => {
                 return Err(invalid(format!(
                     "Unknown argument {}. Use --help for usage.",
@@ -60,25 +54,6 @@ fn run() -> Result<(), Box<dyn Error>> {
             Some(args.next().ok_or_else(|| {
                 invalid(format!("Missing value for {}.", flag.to_string_lossy()))
             })?);
-    }
-
-    if let Some(address) = address {
-        drone_app::settings::validate_local_file()?;
-        if scenario.is_some() || output.is_some() {
-            return Err(invalid("--serve must be used by itself.").into());
-        }
-        let address = address
-            .to_str()
-            .ok_or_else(|| invalid("Invalid server address."))?;
-        let address = if let Ok(port) = address.parse::<u16>() {
-            SocketAddr::from((Ipv4Addr::LOCALHOST, port))
-        } else {
-            address
-                .parse::<SocketAddr>()
-                .map_err(|_| invalid("Use a port or a loopback IP address and port."))?
-        };
-        let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../frontend/dist");
-        return Ok(http::serve(address, &assets)?);
     }
 
     let scenario_id = scenario

@@ -1,8 +1,6 @@
 //! Input validation, 4D route planning and reference sampling for local scenarios.
 
-pub mod map_config;
 pub mod mission;
-pub mod settings;
 
 use common::{Limits, Position, Sample, Velocity, WindField};
 use planner::advanced::{
