@@ -4,6 +4,7 @@ use common::{Acceleration, Limits, Position, State, Trajectory, Velocity, Waypoi
 use thiserror::Error;
 
 pub mod advanced;
+pub mod inspection;
 
 const RELATIVE_TOLERANCE: f64 = 64.0 * f64::EPSILON;
 const LIMIT_HEADROOM: f64 = 1.0 - 8.0 * f64::EPSILON;

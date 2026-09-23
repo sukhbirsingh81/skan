@@ -437,6 +437,16 @@ pub fn plan_smooth(waypoints: &[Position], limits: Limits) -> Result<SmoothTraje
     Ok(trajectory)
 }
 
+/// Duration of a calm-air, rest-to-rest quintic leg between two positions.
+/// Zero when the positions coincide.
+pub fn rest_to_rest_duration(
+    start: Position,
+    goal: Position,
+    limits: Limits,
+) -> Result<f64, RouteError> {
+    Motion::new(start, goal, None)?.base_duration(limits)
+}
+
 /// Optional limits on nominal flight through the mean wind field.
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct WindConstraints {
