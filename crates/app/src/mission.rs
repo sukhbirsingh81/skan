@@ -18,11 +18,11 @@ const WGS84_SEMI_MAJOR: f64 = 6_378_137.0;
 const WGS84_FLATTENING: f64 = 1.0 / 298.257_223_563;
 const WGS84_ECCENTRICITY_SQUARED: f64 = WGS84_FLATTENING * (2.0 - WGS84_FLATTENING);
 const SURFACE_OFFSET: f64 = 0.5;
-const CLEARANCE: f64 = 1.0;
+pub(crate) const CLEARANCE: f64 = 1.0;
 const SAMPLE_INTERVAL: f64 = 0.1;
 const MAX_PLAN_DURATION: f64 = 430.0;
 const MAX_SITE_FILE: u64 = 64 * 1024;
-const FREE_SPACE_LABEL: &str = "Free-space demonstration";
+pub(crate) const FREE_SPACE_LABEL: &str = "Free-space demonstration";
 
 /// A map selection in WGS84 geodetic coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -37,7 +37,7 @@ pub struct GeoPoint {
 }
 
 impl GeoPoint {
-    fn validate(self) -> Result<(), MissionError> {
+    pub(crate) fn validate(self) -> Result<(), MissionError> {
         if !(-180.0..=180.0).contains(&self.longitude)
             || !(-85.0..=85.0).contains(&self.latitude)
             || !(-500.0..=10_000.0).contains(&self.height)
@@ -63,13 +63,13 @@ impl GeoPoint {
     }
 }
 
-struct EnuFrame {
+pub(crate) struct EnuFrame {
     origin: [f64; 3],
     axes: [[f64; 3]; 3],
 }
 
 impl EnuFrame {
-    fn new(origin: GeoPoint) -> Self {
+    pub(crate) fn new(origin: GeoPoint) -> Self {
         let (sin_lon, cos_lon) = origin.longitude.to_radians().sin_cos();
         let (sin_lat, cos_lat) = origin.latitude.to_radians().sin_cos();
         Self {
@@ -82,14 +82,14 @@ impl EnuFrame {
         }
     }
 
-    fn project(&self, point: GeoPoint) -> [f64; 3] {
+    pub(crate) fn project(&self, point: GeoPoint) -> [f64; 3] {
         let ecef = point.ecef();
         let delta: [f64; 3] = std::array::from_fn(|i| ecef[i] - self.origin[i]);
         self.axes
             .map(|axis| axis.into_iter().zip(delta).map(|(a, d)| a * d).sum())
     }
 
-    fn hover_position(&self, point: GeoPoint) -> Result<Position, MissionError> {
+    pub(crate) fn hover_position(&self, point: GeoPoint) -> Result<Position, MissionError> {
         position(self.project(GeoPoint {
             height: point.height + SURFACE_OFFSET,
             ..point
@@ -172,14 +172,14 @@ pub enum MissionError {
     Failed(&'static str),
 }
 
-struct Site {
-    label: String,
-    origin: GeoPoint,
-    world: World,
+pub(crate) struct Site {
+    pub(crate) label: String,
+    pub(crate) origin: GeoPoint,
+    pub(crate) world: World,
     cruise_height: f64,
 }
 
-enum Geometry {
+pub(crate) enum Geometry {
     Unavailable(&'static str),
     FreeSpace,
     Model(Site),
@@ -187,7 +187,7 @@ enum Geometry {
 
 /// Planning configuration for operator missions.
 pub struct MissionService {
-    geometry: Geometry,
+    pub(crate) geometry: Geometry,
 }
 
 impl MissionService {

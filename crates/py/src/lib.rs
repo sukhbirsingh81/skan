@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use drone_app::{
     SCHEMA_VERSION, ScenarioRequest,
+    inspection::InspectionRequest,
     mission::{MissionError, MissionPlanRequest, MissionService},
     presets, run_scenario,
 };
@@ -138,6 +139,18 @@ impl MissionPlanner {
                 Failure::Malformed("Send valid takeoff and landing coordinates.".into())
             })?;
             encode(&self.service.plan(input)?)
+        });
+        bytes(py, result)
+    }
+
+    /// Plans an inspection of a marked structure from JSON request bytes and
+    /// returns JSON output bytes.
+    fn inspect_json<'py>(&self, py: Python<'py>, request: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
+        let result = py.detach(|| {
+            let input: InspectionRequest = serde_json::from_slice(request).map_err(|error| {
+                Failure::Malformed(format!("Invalid inspection request: {error}"))
+            })?;
+            encode(&self.service.inspect(input)?)
         });
         bytes(py, result)
     }

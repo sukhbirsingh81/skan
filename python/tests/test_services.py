@@ -96,13 +96,47 @@ def test_mission_plan_and_edge_validation(client_name, request):
     assert foreign.json() == {"error": "A loopback Host is required."}
 
 
+INSPECTION = json.dumps(
+    {
+        "takeoff": {"latitude": 48.0, "longitude": 10.9996, "height": 500},
+        "landing": {"latitude": 48.0, "longitude": 11.0004, "height": 500},
+        "target": {
+            "center": {"latitude": 48.0001, "longitude": 11.0, "height": 500},
+            "width": 12,
+            "depth": 10,
+            "height": 8,
+            "rotation": 15,
+        },
+        "settings": {"standoff": 8, "faces": ["front", "right", "roof"]},
+    }
+)
+
+
+@pytest.mark.parametrize("client_name", ["planner", "frontend"])
+def test_inspection_plan_through_both_services(client_name, request):
+    client = request.getfixturevalue(client_name)
+    response = post(client, "/api/inspection/plan", INSPECTION)
+    assert response.status_code == 200, response.text
+    plan = response.json()
+    assert plan["geometry"] == "free_space"
+    assert {vp["face"] for vp in plan["viewpoints"]} == {"front", "right", "roof"}
+    assert plan["coverage"]["fraction"] > 0.9
+    assert plan["reference"][-1]["time"] == plan["duration"]
+    assert plan["camera"]["horizontal_fov"] == pytest.approx(84)
+    bad = json.loads(INSPECTION)
+    bad["settings"]["standoff"] = 100
+    assert post(client, "/api/inspection/plan", json.dumps(bad)).status_code == 422
+    assert post(client, "/api/inspection/plan", '{"target": 1}').status_code == 400
+
+
 def test_unconfigured_mission_planning_is_unavailable():
     client = TestClient(
         planner_service.create_app("No planning model configured."), base_url="http://localhost"
     )
-    response = post(client, "/api/mission/plan", SELECTION)
-    assert response.status_code == 503
-    assert response.json() == {"error": "No planning model configured."}
+    for path, body in [("/api/mission/plan", SELECTION), ("/api/inspection/plan", INSPECTION)]:
+        response = post(client, path, body)
+        assert response.status_code == 503
+        assert response.json() == {"error": "No planning model configured."}
 
 
 def test_bff_serves_exact_assets_and_map_config(frontend, monkeypatch):

@@ -43,3 +43,50 @@ Clearance holds by construction: every moving leg is a straight segment checked 
 - `plan_inspection(world, target, start, goal, spec, limits, options)`, which combines all of them
 
 `PoseTrajectory` implements the common `Reference` trait, so a future tracker can consume an inspection flight like any other reference. `sample_pose` also returns the camera pose.
+
+## HTTP API
+
+`POST /api/inspection/plan` on the planner service, also forwarded by the BFF:
+
+```json
+{
+  "takeoff": { "longitude": 11.0, "latitude": 48.0, "height": 500 },
+  "landing": { "longitude": 11.001, "latitude": 48.0, "height": 500 },
+  "target": {
+    "center": { "longitude": 11.0005, "latitude": 48.0003, "height": 500 },
+    "width": 20, "depth": 20, "height": 15, "rotation": 0
+  },
+  "settings": { "standoff": 10, "overlap": 0.7, "faces": ["front", "right", "back", "left", "roof"], "min_height": 2, "dwell": 1 },
+  "camera": { "horizontal_fov": 84, "aspect": 1.3333 }
+}
+```
+
+The target `center` is the centre of the base, and its `height` is the ellipsoid height of the ground there. `settings` and `camera` may be omitted, as may any of their fields.
+
+| Field | Range |
+| --- | --- |
+| `width`, `depth` | 1–150 m |
+| `height` | 1–120 m |
+| `standoff` | 3–40 m |
+| `overlap` | 0–0.9 |
+| `min_height` | 1–50 m above the base |
+| `dwell` | 0.1–10 s |
+| `horizontal_fov` | 20–120° |
+| `aspect` | 0.5–2.5 |
+
+Takeoff and landing must be within 300 m horizontally and 100 m vertically of the base. A flight may last at most 30 minutes.
+
+The response gives, in the local ENU frame of `origin` (degrees for angles):
+
+- `target`, `camera` (including the derived `vertical_fov`), the effective `settings` and the timing `limits`
+- `viewpoints`: `position`, `aim`, `heading`, `pitch`, `face` and `capture_time` for each capture, in flight order
+- `reference`: samples every 0.25 s and at every leg end, each with `time`, `position`, `velocity`, `acceleration`, `heading` and `pitch`
+- `waypoints`, `distance`, `duration` and `skipped_viewpoints`
+- `coverage`: an overall `fraction`, and for each face its cell grid (`origin` corner, unit axes `u` and `v`, cell sizes, `columns`, `rows`) with `views`, the number of captures seeing each cell, row-major
+- `geometry` (`free_space` or `site_model`) and `site_label`
+
+Without a site model the airspace is free apart from the marked structure. With a site model the origin is the site origin. The site boxes are enclosed in boxes aligned with the structure, which is conservative. The flight must also stay inside the site's airspace.
+
+The vehicle limits match operator missions: 3 m/s and 2 m/s², of which the planner allocates 70% and 40%.
+
+As an example, a 20 m × 20 m × 15 m structure with the defaults and takeoff and landing 50 m away gives 22 viewpoints, a 274 m, 5.1-minute flight and full coverage of all five faces. It plans in about 7 ms in a release build, and the response is about 300 KB.

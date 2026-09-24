@@ -1,5 +1,6 @@
 //! Input validation, 4D route planning and reference sampling for local scenarios.
 
+pub mod inspection;
 pub mod mission;
 
 use common::{Limits, Position, Sample, Velocity, WindField};

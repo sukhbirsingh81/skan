@@ -85,4 +85,11 @@ def create_app(planner: MissionPlanner | str | None = None) -> FastAPI:
             raise web.ApiError(503, missions)
         return await compute(missions.plan_json, body)
 
+    @app.post("/api/inspection/plan")
+    async def inspect(request: Request) -> Response:
+        body = await web.json_body(request)
+        if isinstance(missions, str):
+            raise web.ApiError(503, missions)
+        return await compute(missions.inspect_json, body)
+
     return app

@@ -73,6 +73,7 @@ def create_app(
 
     @app.post("/api/run")
     @app.post("/api/mission/plan")
+    @app.post("/api/inspection/plan")
     async def forward_post(request: Request) -> Response:
         return await forward(request, await web.json_body(request))
 
