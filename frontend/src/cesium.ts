@@ -532,8 +532,12 @@ export async function createCameraView(
   return {
     setPose(plan, pose) {
       if (disposed) return;
-      // Cesium uses the larger image dimension for the field of view.
-      const fov = plan.camera.aspect >= 1 ? plan.camera.horizontal_fov : plan.camera.vertical_fov;
+      // Cesium applies the field of view to the canvas's larger dimension.
+      const canvas = viewer.scene.canvas;
+      const fov =
+        canvas.clientWidth >= canvas.clientHeight
+          ? plan.camera.horizontal_fov
+          : plan.camera.vertical_fov;
       viewer.camera.frustum.fov = C.Math.toRadians(fov);
       viewer.camera.setView({
         destination: localToWorld(C, plan.origin, pose.position),

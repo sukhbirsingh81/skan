@@ -116,9 +116,63 @@ fn roof_viewpoints_look_straight_down_from_above() -> TestResult {
         assert_eq!(vp.position.components()[2], 20.0);
         assert_eq!(vp.pose.pitch, -FRAC_PI_2);
     }
+    Ok(())
+}
+
+#[test]
+fn roof_viewpoints_above_the_altitude_band_are_skipped() {
     let mut low = spec(vec![Face::Roof]);
     low.max_altitude = 15.0;
-    assert!(generate_viewpoints(target(), &low)?.is_empty());
+    let result = plan_inspection(
+        &world_with(Vec::new()),
+        target(),
+        p(30.0, 0.0, 0.5),
+        p(30.0, 10.0, 0.5),
+        &low,
+        limits(),
+        options(),
+    );
+    assert!(matches!(result, Err(InspectionError::NoViewpoints)));
+}
+
+#[test]
+fn huge_grids_are_rejected_before_they_are_built() {
+    let huge = Building::new(p(-75.0, -75.0, 0.0), p(75.0, 75.0, 120.0)).unwrap();
+    let mut spec = spec(Face::ALL.to_vec());
+    spec.camera = Camera::new(20_f64.to_radians(), 4.0 / 3.0).unwrap();
+    spec.standoff = 3.0;
+    spec.overlap = 0.9;
+    spec.max_altitude = 200.0;
+    let started = std::time::Instant::now();
+    assert!(matches!(
+        generate_viewpoints(huge, &spec),
+        Err(InspectionError::Budget(_))
+    ));
+    assert!(matches!(
+        order_viewpoints(huge, &spec, p(0.0, -100.0, 0.0)),
+        Err(InspectionError::Budget(_))
+    ));
+    assert!(started.elapsed().as_millis() < 100);
+    assert_eq!(station_count(1e9, 1.0, 0.9), MAX_VIEWPOINTS + 1);
+}
+
+#[test]
+fn clamped_rows_merge_into_one_viewpoint_aimed_at_their_middle() -> TestResult {
+    let mut capped = spec(vec![Face::Front]);
+    capped.min_altitude = 4.0;
+    capped.max_altitude = 4.0;
+    capped.standoff = 3.0;
+    let viewpoints = generate_viewpoints(target(), &capped)?;
+    let columns = stations(20.0, capped.camera.footprint(3.0).0, capped.overlap).len();
+    assert_eq!(viewpoints.len(), columns, "one viewpoint per column");
+    for vp in viewpoints {
+        assert_eq!(vp.position.components()[2], 4.0);
+        assert!(
+            (vp.aim.components()[2] - 6.0).abs() < 1e-9,
+            "aims at the wall's middle"
+        );
+        assert!(vp.pose.pitch > 0.0);
+    }
     Ok(())
 }
 

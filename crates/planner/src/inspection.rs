@@ -243,16 +243,49 @@ fn route_error(context: &'static str) -> impl Fn(RouteError) -> InspectionError 
 
 /// Centres of images spaced along a span so their footprints cover it with the overlap.
 fn stations(length: f64, footprint: f64, overlap: f64) -> Vec<f64> {
-    if length <= footprint {
+    let count = station_count(length, footprint, overlap);
+    if count == 1 {
         return vec![length / 2.0];
     }
-    let step = footprint * (1.0 - overlap);
-    let count = ((length - footprint) / step).ceil() as usize + 1;
     let first = footprint / 2.0;
     let last = length - footprint / 2.0;
     (0..count)
         .map(|i| first + (last - first) * i as f64 / (count - 1) as f64)
         .collect()
+}
+
+/// How many stations `stations` returns, computed without allocating; saturates
+/// just above the viewpoint budget so callers can reject huge grids cheaply.
+fn station_count(length: f64, footprint: f64, overlap: f64) -> usize {
+    if length <= footprint {
+        return 1;
+    }
+    let steps = ((length - footprint) / (footprint * (1.0 - overlap))).ceil();
+    if steps.is_finite() && steps < MAX_VIEWPOINTS as f64 {
+        steps as usize + 1
+    } else {
+        MAX_VIEWPOINTS + 1
+    }
+}
+
+/// Rejects a request whose viewpoint grid exceeds the budget before building it.
+fn check_budget(target: Building, spec: &InspectionSpec) -> Result<(), InspectionError> {
+    let (footprint_w, footprint_h) = spec.camera.footprint(spec.standoff);
+    let mut total = 0_usize;
+    for face in unique(&spec.faces) {
+        let plane = face_plane(target, face);
+        total =
+            total.saturating_add(
+                station_count(plane.width, footprint_w, spec.overlap)
+                    .saturating_mul(station_count(plane.height, footprint_h, spec.overlap)),
+            );
+    }
+    if total > MAX_VIEWPOINTS {
+        return Err(InspectionError::Budget(
+            "too many viewpoints; increase the stand-off or reduce the overlap",
+        ));
+    }
+    Ok(())
 }
 
 /// Geometry of one face in the target frame: an origin corner and in-plane axes.
@@ -308,10 +341,9 @@ fn face_viewpoints(
     let (footprint_w, footprint_h) = camera.footprint(spec.standoff);
     let mut columns = Vec::new();
     if face == Face::Roof {
+        // Roof viewpoints above the altitude band are generated anyway and
+        // counted as skipped by the planner, so the loss is reported.
         let height = plane.origin[2] + spec.standoff;
-        if height > spec.max_altitude {
-            return Ok(columns);
-        }
         // Heading +y puts the image width along x and its height along y.
         let pose = Pose {
             heading: FRAC_PI_2,
@@ -335,11 +367,24 @@ fn face_viewpoints(
     let n = plane.normal;
     let heading = (-n[1]).atan2(-n[0]);
     for s in stations(plane.width, footprint_w, spec.overlap) {
-        let mut column = Vec::new();
+        // Clamping to the altitude band can stack several rows at one camera
+        // height. Merge each stack into one viewpoint aimed at the mean of its rows.
+        let mut rows: Vec<([f64; 3], [f64; 3], usize)> = Vec::new();
         for t in stations(plane.height, footprint_h, spec.overlap) {
             let aim = plane.point(s, t, 0.0);
             let mut camera_at = plane.point(s, t, spec.standoff);
             camera_at[2] = camera_at[2].clamp(spec.min_altitude, spec.max_altitude);
+            match rows.last_mut() {
+                Some((at, sum, count)) if *at == camera_at => {
+                    (0..3).for_each(|i| sum[i] += aim[i]);
+                    *count += 1;
+                }
+                _ => rows.push((camera_at, aim, 1)),
+            }
+        }
+        let mut column = Vec::with_capacity(rows.len());
+        for (camera_at, sum, count) in rows {
+            let aim = sum.map(|value| value / count as f64);
             let pitch = (aim[2] - camera_at[2])
                 .atan2(spec.standoff)
                 .clamp(MIN_PITCH, MAX_PITCH);
@@ -350,8 +395,6 @@ fn face_viewpoints(
                 face,
             });
         }
-        // Clamping can stack several rows at one height; keep one per position.
-        column.dedup_by(|a, b| a.position == b.position);
         columns.push(column);
     }
     Ok(columns)
@@ -363,6 +406,7 @@ pub fn generate_viewpoints(
     spec: &InspectionSpec,
 ) -> Result<Vec<Viewpoint>, InspectionError> {
     spec.validate()?;
+    check_budget(target, spec)?;
     let mut all = Vec::new();
     for face in unique(&spec.faces) {
         for column in face_viewpoints(target, face, spec)? {
@@ -396,6 +440,7 @@ pub fn order_viewpoints(
     start: Position,
 ) -> Result<Vec<Viewpoint>, InspectionError> {
     spec.validate()?;
+    check_budget(target, spec)?;
     let faces = unique(&spec.faces);
     let mut order = Vec::new();
     let mut current = start.components();
@@ -877,8 +922,10 @@ pub fn plan_inspection(
     let ordered = order_viewpoints(target, spec, start)?;
     let mut candidates = Vec::with_capacity(ordered.len());
     let mut skipped = 0;
+    let band = spec.min_altitude - 1e-9..=spec.max_altitude + 1e-9;
     for viewpoint in ordered {
-        if clear(viewpoint.position, viewpoint.position)? {
+        let height = viewpoint.position.components()[2];
+        if band.contains(&height) && clear(viewpoint.position, viewpoint.position)? {
             candidates.push(viewpoint);
         } else {
             skipped += 1;

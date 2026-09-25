@@ -185,3 +185,28 @@ fn requests_parse_with_defaults_and_reject_unknown_fields() -> Result<(), Box<dy
     assert!(serde_json::from_value::<InspectionRequest>(extra).is_err());
     Ok(())
 }
+
+#[test]
+fn endpoints_outside_the_site_and_low_ceilings_fail_clearly()
+-> Result<(), Box<dyn std::error::Error>> {
+    let site = |ceiling: f64| -> Result<MissionService, Box<dyn std::error::Error>> {
+        let model: SiteModel = serde_json::from_value(serde_json::json!({
+            "label": "Small block",
+            "origin": BASE,
+            "bounds": [[-60, -60, -5], [60, 60, ceiling]],
+            "buildings": [],
+        }))?;
+        Ok(MissionService::with_site_model(model)?)
+    };
+    let mut outside = request(0.0, Face::ALL.to_vec());
+    outside.takeoff = offset(-100.0, 0.0);
+    assert!(matches!(
+        site(80.0)?.inspect(outside),
+        Err(MissionError::Invalid(message)) if message.contains("inside the configured site")
+    ));
+    assert!(matches!(
+        site(2.0)?.inspect(request(0.0, Face::ALL.to_vec())),
+        Err(MissionError::Invalid(message)) if message.contains("too low")
+    ));
+    Ok(())
+}

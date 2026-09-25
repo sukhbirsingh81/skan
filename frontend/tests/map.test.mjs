@@ -65,7 +65,7 @@ function fixture() {
   };
   const scene = {
     postRender: event(),
-    canvas: {},
+    canvas: { clientWidth: 400, clientHeight: 300 },
     primitives: {
       add(primitive) {
         if (primitive !== tile) calls.primitives.add(primitive);
@@ -354,7 +354,7 @@ test('the marked box is an extruded polygon from the base to the top', async () 
 });
 
 test('the camera view follows the pose with Cesium heading and the planned lens', async () => {
-  const { sdk, calls } = fixture();
+  const { sdk, calls, scene } = fixture();
   const view = await createCameraView({}, config, { cesium: sdk });
   const origin = { longitude: 1, latitude: 2, height: 3 };
   const plan = inspectionPlan(origin);
@@ -365,6 +365,10 @@ test('the camera view follows the pose with Cesium heading and the planned lens'
   assert.ok(Math.abs(first.orientation.pitch - (-20 * Math.PI) / 180) < 1e-12);
   assert.ok(Math.abs(first.fov - (84 * Math.PI) / 180) < 1e-12);
   assert.equal(calls.tileOptions[1].maximumScreenSpaceError, 8);
+  Object.assign(scene.canvas, { clientWidth: 300, clientHeight: 400 });
+  view.setPose(plan, plan.reference[0]);
+  assert.ok(Math.abs(calls.views.at(-1).fov - (68 * Math.PI) / 180) < 1e-12, 'portrait pane');
+  calls.views.pop();
   view.destroy();
   view.setPose(plan, plan.reference[1]);
   assert.equal(calls.views.length, 1);

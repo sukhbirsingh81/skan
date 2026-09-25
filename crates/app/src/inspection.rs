@@ -464,8 +464,26 @@ impl MissionService {
                 "The inspection area is too large. Choose closer points.",
             ));
         }
+        if low[2] < 0.0 {
+            // Fill the space under the structure's base so no route passes beneath it.
+            buildings.push(
+                Building::new(position([-hw, -hd, low[2]])?, position([hw, hd, 0.0])?)
+                    .map_err(|_| MissionError::Failed("Could not model the structure."))?,
+            );
+        }
         let bounds = Bounds::new(position(low)?, position(high)?)
             .map_err(|_| invalid("Mark the structure inside the configured site."))?;
+        if !bounds.contains(position(start)?) || !bounds.contains(position(goal)?) {
+            return Err(invalid(
+                "Choose takeoff and landing inside the configured site.",
+            ));
+        }
+        let max_altitude = high[2] - CLEARANCE - 0.5;
+        if max_altitude < settings.min_height {
+            return Err(invalid(
+                "The site's airspace is too low for the lowest camera height. Lower it or check the site model.",
+            ));
+        }
         let world = World::new(bounds, buildings)
             .map_err(|_| invalid("Mark the structure inside the configured site."))?;
 
@@ -480,7 +498,7 @@ impl MissionService {
             overlap: settings.overlap,
             faces: settings.faces.clone(),
             min_altitude: settings.min_height,
-            max_altitude: high[2] - CLEARANCE - 0.5,
+            max_altitude,
             clearance: CLEARANCE,
             dwell: settings.dwell,
             max_heading_rate: HEADING_RATE_DEG.to_radians(),
