@@ -9,7 +9,7 @@ const { outputFiles } = await build({
   write: false,
   platform: 'node',
 });
-const { createMissionMap, pickGoogleSurface } = await import(
+const { createCameraView, createMissionMap, pickGoogleSurface } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 );
 
@@ -59,6 +59,8 @@ function fixture() {
     misses: 0,
     errors: [],
     entities: new Set(),
+    primitives: new Set(),
+    views: [],
     destroyed: 0,
   };
   const scene = {
@@ -66,9 +68,14 @@ function fixture() {
     canvas: {},
     primitives: {
       add(primitive) {
-        assert.equal(primitive, tile);
+        if (primitive !== tile) calls.primitives.add(primitive);
+        return primitive;
+      },
+      remove(primitive) {
+        return calls.primitives.delete(primitive);
       },
     },
+    screenSpaceCameraController: { enableInputs: true },
     requestRender() {},
     pickPositionSupported: true,
     pick(pixel, width, height) {
@@ -84,7 +91,15 @@ function fixture() {
       constructor(element, options) {
         calls.options = options;
         this.scene = scene;
-        this.camera = { lookAt() {}, lookAtTransform() {}, flyToBoundingSphere() {} };
+        this.camera = {
+          lookAt() {},
+          lookAtTransform() {},
+          flyToBoundingSphere() {},
+          frustum: {},
+          setView(view) {
+            calls.views.push({ ...view, fov: this.frustum.fov });
+          },
+        };
         this.entities = {
           add(entity) {
             calls.entities.add(entity);
@@ -114,7 +129,10 @@ function fixture() {
       calls.tileOptions = args;
       return tile;
     },
-    Math: { toDegrees: (angle) => (angle * 180) / Math.PI },
+    Math: {
+      toDegrees: (angle) => (angle * 180) / Math.PI,
+      toRadians: (angle) => (angle * Math.PI) / 180,
+    },
     Cartographic: { fromCartesian: ({ x, y, z }) => ({ longitude: x, latitude: y, height: z }) },
     Cartesian3: Vector,
     Cartesian2: Vector,
@@ -134,6 +152,35 @@ function fixture() {
     BoundingSphere: { fromPoints: (positions) => ({ positions }) },
     ArcType: { NONE: 0 },
     PolylineOutlineMaterialProperty: class {},
+    PolygonHierarchy: class {
+      constructor(positions) {
+        this.positions = positions;
+      }
+    },
+    Geometry: class {
+      constructor(options) {
+        Object.assign(this, options);
+      }
+    },
+    GeometryAttribute: class {
+      constructor(options) {
+        Object.assign(this, options);
+      }
+    },
+    GeometryInstance: class {
+      constructor(options) {
+        Object.assign(this, options);
+      }
+    },
+    Primitive: class {
+      constructor(options) {
+        Object.assign(this, options);
+      }
+    },
+    PerInstanceColorAppearance: class {},
+    ColorGeometryInstanceAttribute: { fromColor: (color) => ({ color }) },
+    ComponentDatatype: { DOUBLE: 'double' },
+    PrimitiveType: { TRIANGLES: 'triangles' },
   };
   const callbacks = {
     onReady() {
@@ -204,7 +251,40 @@ test('missing depth, invalid coordinates and unsupported picking are rejected', 
   assert.equal(pickGoogleSurface(scene, tile, {}, sdk), null);
 });
 
-test('ion route path uses plan ENU coordinates and refreshes with the plan', async () => {
+function inspectionPlan(origin) {
+  const sample = (time, position, heading) => ({
+    time,
+    position,
+    velocity: [0, 0, 0],
+    acceleration: [0, 0, 0],
+    heading,
+    pitch: -20,
+  });
+  return {
+    origin,
+    camera: { horizontal_fov: 84, vertical_fov: 68, aspect: 4 / 3 },
+    settings: { standoff: 10, dwell: 1 },
+    reference: [sample(0, [1, 2, 3], 90), sample(5, [17, -4, 9], 180)],
+    viewpoints: [{ position: [17, -4, 9], heading: 180, pitch: -20, face: 'right' }],
+    coverage: {
+      faces: [
+        {
+          face: 'right',
+          origin: [10, -5, 0],
+          u: [0, 1, 0],
+          v: [0, 0, 1],
+          cell_width: 5,
+          cell_height: 6,
+          columns: 2,
+          rows: 2,
+          views: [0, 1, 2, 3],
+        },
+      ],
+    },
+  };
+}
+
+test('ion inspection layers use plan ENU coordinates and refresh with the plan', async () => {
   const { sdk, calls, callbacks } = fixture();
   const map = await createMissionMap(
     {},
@@ -215,28 +295,87 @@ test('ion route path uses plan ENU coordinates and refreshes with the plan', asy
   assert.equal(sdk.Ion.defaultAccessToken, 'test-token');
   assert.equal('key' in calls.tileOptions[0], false);
   const origin = { longitude: -70, latitude: -21, height: 35 };
-  const start = [1, 2, 3],
-    end = [17, -4, 9];
-  const plan = {
-    origin,
-    reference: [start, end].map((position) => ({ state: { position } })),
-    distance: 19,
-  };
-  map.setSelection(initial, null);
+  const plan = inspectionPlan(origin);
+  map.setMarkers({ base: initial, takeoff: initial, landing: null });
+  assert.equal(calls.entities.size, 2);
   map.setPlan(plan);
-  const path = [...calls.entities].find((entity) => entity.polyline);
+  const path = [...calls.entities].find((entity) => entity.polyline?.width === 3);
   assert.equal(path.polyline.arcType, sdk.ArcType.NONE);
   assert.deepEqual(
     path.polyline.positions,
-    [start, end].map((xyz) => ({ origin, offset: new Vector(...xyz) })),
+    plan.reference.map((sample) => ({ origin, offset: new Vector(...sample.position) })),
   );
+  const [coverage] = calls.primitives;
+  assert.equal(coverage.geometryInstances.length, 4);
+  assert.equal(coverage.asynchronous, false);
+  const first = coverage.geometryInstances[0].geometry;
+  assert.deepEqual(Array.from(first.indices), [0, 1, 2, 0, 2, 3]);
+  assert.equal(first.attributes.position.values.length, 12);
+  map.setPose({ ...plan.reference[1], position: [5, 5, 5] });
+  const drone = [...calls.entities].find((entity) => entity.point?.pixelSize === 14);
+  assert.deepEqual(drone.position, { origin, offset: new Vector(5, 5, 5) });
+  const frustum = [...calls.entities].find((entity) => entity.polyline?.width === 2);
+  assert.equal(frustum.polyline.positions.length, 10);
+  assert.deepEqual(frustum.polyline.positions[5], { origin, offset: new Vector(5, 5, 5) });
+  map.setPose(null);
+  assert.equal(drone.show, false);
   map.setPlan({ ...plan, origin: initial });
   assert.equal(calls.entities.has(path), false);
-  assert.equal(calls.entities.size, 2);
-  map.setSelection(null, null);
+  assert.equal(calls.primitives.has(coverage), false);
+  map.setMarkers({ base: null, takeoff: null, landing: null });
   map.setPlan(null);
   assert.equal(calls.entities.size, 0);
+  assert.equal(calls.primitives.size, 0);
   map.destroy();
+});
+
+test('the marked box is an extruded polygon from the base to the top', async () => {
+  const { sdk, calls, callbacks } = fixture();
+  const map = await createMissionMap({}, config, callbacks, { cesium: sdk });
+  const target = { center: initial, width: 20, depth: 10, height: 15, rotation: 0 };
+  map.setTarget(target);
+  const [box] = calls.entities;
+  assert.equal(box.polygon.height, initial.height);
+  assert.equal(box.polygon.extrudedHeight, initial.height + 15);
+  assert.deepEqual(
+    box.polygon.hierarchy.positions.map(({ offset }) => [offset.x, offset.y, offset.z]),
+    [
+      [-10, -5, 0],
+      [10, -5, 0],
+      [10, 5, 0],
+      [-10, 5, 0],
+    ],
+  );
+  map.setTarget({ ...target });
+  assert.ok(calls.entities.has(box), 'an unchanged box is not redrawn');
+  map.setTarget(null);
+  assert.equal(calls.entities.size, 0);
+  map.destroy();
+});
+
+test('the camera view follows the pose with Cesium heading and the planned lens', async () => {
+  const { sdk, calls } = fixture();
+  const view = await createCameraView({}, config, { cesium: sdk });
+  const origin = { longitude: 1, latitude: 2, height: 3 };
+  const plan = inspectionPlan(origin);
+  view.setPose(plan, plan.reference[0]);
+  const [first] = calls.views;
+  assert.deepEqual(first.destination, { origin, offset: new Vector(1, 2, 3) });
+  assert.equal(first.orientation.heading, 0, 'east-relative 90° is north');
+  assert.ok(Math.abs(first.orientation.pitch - (-20 * Math.PI) / 180) < 1e-12);
+  assert.ok(Math.abs(first.fov - (84 * Math.PI) / 180) < 1e-12);
+  assert.equal(calls.tileOptions[1].maximumScreenSpaceError, 8);
+  view.destroy();
+  view.setPose(plan, plan.reference[1]);
+  assert.equal(calls.views.length, 1);
+  assert.equal(calls.destroyed, 1);
+  sdk.createGooglePhotorealistic3DTileset = async () => {
+    throw new Error('https://tile.googleapis.com/?key=secret');
+  };
+  await assert.rejects(createCameraView({}, config, { cesium: sdk }), (error) => {
+    assert.doesNotMatch(error.message, /secret|key=/);
+    return true;
+  });
 });
 
 test('cancelling a pending tileset releases both the viewer and late result once', async () => {

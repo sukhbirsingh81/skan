@@ -1,6 +1,6 @@
 # drone-traj
 
-Planning for 4D multirotor trajectories: collision-checked routes in space, timed as smooth references with explicit speed, acceleration and mean-wind bounds. The numerical core is a Rust workspace. Python FastAPI services expose it over HTTP: a planner backend and a backend for frontend (BFF) that serves a simple Cesium map, where an operator chooses takeoff and landing and plans a route. Research scenarios and JSON export are available through the CLI and the API.
+Planning for 4D multirotor trajectories: collision-checked routes in space, timed as smooth references with explicit speed, acceleration and mean-wind bounds. The main application plans camera inspections of a marked structure and plays them back in a simulated dual view. The numerical core is a Rust workspace. Python FastAPI services expose it over HTTP: a planner backend and a backend for frontend (BFF) that serves a simple Cesium map, where an operator chooses takeoff and landing and plans a route. Research scenarios and JSON export are available through the CLI and the API.
 
 The project currently concentrates on 4D planning. Tracking (point-mass and tube MPC) and the rigid-body vehicle model have been set aside for now. That code is preserved unchanged on the `archive/simulator-mpc` branch.
 
@@ -18,12 +18,14 @@ The advanced example routes around a building under altitude-dependent wind and 
 
 ## Operator interface
 
-The interface uses Google Photorealistic 3D Tiles in Cesium. The operator has two steps:
+The interface uses Google Photorealistic 3D Tiles in Cesium for camera inspections:
 
-1. Click the map to choose takeoff and landing.
-2. Press **Plan route** to display the timed trajectory.
+1. Mark a structure by clicking the ground beside it and its top. Then adjust the box to match it.
+2. Choose the faces, stand-off distance, overlap and lens.
+3. Click takeoff and landing.
+4. Press **Plan inspection**, then play the flight.
 
-There are no model, wind or numerical settings in the operator panel. Changing points clears the old route.
+The 3D scene shows the route, the viewpoints, the per-face coverage and the drone. A second pane shows the simulated view from the drone camera. The planner places viewpoints from the camera footprint, orders them around the structure, connects them with collision-checked legs and times position, heading and gimbal pitch together. See [Inspection planning](docs/INSPECTION.md).
 
 An administrator configures an eligible Cesium ion token or Google Map Tiles API key, plus independently supplied site geometry. An explicit free-space demonstration is available when building data is not configured and is labeled accordingly. The photorealistic map is not silently treated as a collision model. See the [map setup and operator guide](docs/OPERATOR.md).
 

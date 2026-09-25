@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { MissionState, GeoPoint } from './mission';
+  import type { InspectionState, GeoPoint, PoseSample } from './inspection';
   import { createMissionMap } from './cesium';
   import type { MapConfig, MissionMapController } from './cesium';
 
-  export let mission: MissionState;
+  export let config: MapConfig;
+  export let state: InspectionState;
+  export let pose: PoseSample | null;
   export let onSelect: (point: GeoPoint) => void;
   export let onReady: () => void;
   export let onError: (message: string) => void;
@@ -14,38 +16,35 @@
 
   onMount(() => {
     const abort = new AbortController();
-    (async () => {
-      try {
-        const response = await fetch('/api/map-config', { signal: abort.signal });
-        if (!response.ok) throw new Error('The map service is unavailable. Reload to try again.');
-        const config: MapConfig = await response.json();
-        if (!config.configured)
-          throw new Error('Map access has not been configured. Contact your administrator.');
-        controller = await createMissionMap(
-          element,
-          config,
-          { onSelect, onReady, onError, onMiss },
-          { signal: abort.signal },
-        );
-      } catch (error) {
+    createMissionMap(
+      element,
+      config,
+      { onSelect, onReady, onError, onMiss },
+      { signal: abort.signal },
+    )
+      .then((created) => {
+        controller = created;
+      })
+      .catch((error) => {
         if (!abort.signal.aborted)
           onError(error instanceof Error ? error.message : 'The map could not load.');
-      }
-    })();
+      });
     return () => {
       abort.abort();
       controller?.destroy();
     };
   });
-  $: if (controller) controller.setSelection(mission.takeoff, mission.landing);
-  $: if (controller) controller.setPlan(mission.plan);
   $: if (controller)
-    controller.setPicking(mission.selecting !== null && mission.stage !== 'planning');
+    controller.setMarkers({ base: state.base, takeoff: state.takeoff, landing: state.landing });
+  $: if (controller) controller.setTarget(state.target);
+  $: if (controller) controller.setPlan(state.plan);
+  $: if (controller) controller.setPose(pose);
+  $: if (controller) controller.setPicking(state.selecting !== null && state.stage !== 'planning');
 </script>
 
 <div
   class="mission-map"
   bind:this={element}
   role="region"
-  aria-label="Google photorealistic 3D map. Click a visible surface to select a mission point."
+  aria-label="Google photorealistic 3D map. Click visible surfaces to mark the structure and the flight endpoints."
 ></div>

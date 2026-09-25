@@ -43,12 +43,28 @@ The example and preset outcomes in [Scenarios](SCENARIOS.md) come from the plann
 
 ## Operator frontend
 
-The frontend suite contains 16 checks: eight mission-state checks and eight map-adapter checks. Mission tests cover endpoint progression, planning, edits/reset and stale replies, retry after errors, and malformed responses. Adapter tests exercise a fake Cesium SDK: genuine surface picking gates, ENU origin use, credential/provider options and credit flags, unavailable depth/WebGL, cancellation, late results, tile failures and the loading deadline. These are not live SDK rendering tests.
+The frontend suite has 21 checks:
 
-The Rust mission tests cover WGS84/ENU frame projection, invalid or too-distant selections, independent site geometry, deterministic repeat planning, and deterministic repeat planning.
+- **Inspection state machine (6):** marking the base and the top, including rejected picks; box and setting edits with clamping; plan invalidation; the planner request; stale and malformed replies; plan validation.
+- **Playback and geometry (5):** Hermite interpolation against the exact quintic, within 0.2 mm at 0.25 s spacing; heading wrap; capture timing; camera axes, the Cesium heading conversion and the frustum; box corners and coverage cells.
+- **Cesium adapter (10), against a fake SDK:** surface picking gates, credentials and credits, loading failures and cleanup; the extruded target box, route, viewpoints, coverage primitive, drone and frustum in plan ENU coordinates; the camera view's pose, lens and sanitized errors.
 
-The 30 Python tests check three things:
+The Rust mission and inspection tests cover:
 
-- **The compiled bindings:** they match the Rust contract, including the urban preset timing, typed exceptions and byte-identical repeat plans.
-- **Both FastAPI services:** each is exercised directly, and the BFF is also tested forwarding to an in-process planner. The tests cover loopback Host enforcement, the 64 KiB body limit, 415 and 405 responses, the absence of the removed simulate endpoint, the unavailable planner and an unreachable planner.
-- **Local settings and map configuration:** these are checked without embedding a demo key.
+- WGS84/ENU frame projection
+- invalid or too-distant selections
+- independent site geometry
+- deterministic repeat planning
+- rotated targets: viewpoint stand-off and headings in ENU
+- site buildings that block viewpoints and hide faces
+- request defaults and unknown fields
+
+The planner tests sample every inspection flight every 0.05 s. They check clearance, speed, acceleration, heading rate and pitch rate. They also check that each capture is at rest at its viewpoint pose.
+
+The 32 Python tests check three things:
+
+- **The compiled bindings:** they match the Rust contract.
+- **Both FastAPI services:** each is exercised directly, and the BFF is also tested forwarding to an in-process planner. The tests cover mission and inspection planning, loopback Host enforcement, body limits, 415 and 405 responses, an unavailable planner and an unreachable planner.
+- **Local settings and map configuration.**
+
+**Live check (2026-11-23).** Both services were started over loopback, and the built UI was driven in headless Chrome 157 with software WebGL, using the configured Cesium ion token over Munich's Google Photorealistic 3D Tiles. The flow ran end to end: marking a 25 m structure, placing takeoff and landing, and planning. The result was 18 viewpoints, a 7:16 flight, 437 m and 100% coverage. The scene showed the box with coverage colours, the route, the viewpoints and the drone. Playback and seeking worked, and the camera pane rendered the photorealistic facade from the drone pose. Under software rendering the camera view needs several seconds to refine its tiles. This was not a visual review in a GPU browser, and the free-space demonstration checks only the marked box, so viewpoints may sit inside neighbouring buildings unless a site model is configured.

@@ -1,11 +1,26 @@
-# Operator map and mission workflow
+# Operator inspection workflow
 
-The operator screen contains only two steps:
+The operator screen plans a camera inspection of one structure in four steps:
 
-1. Click a visible map surface to select takeoff, then landing.
-2. Press **Plan route**. The planner service returns a timed route, which the map draws with its length and planned duration.
+1. **Mark the structure.** Click the ground beside it, which sets the base height. Then click its top, which sets the centre and the height. A translucent box appears. Adjust its width, depth, height and rotation until it matches the building on the map. The box is both the inspection target and a collision obstacle.
+2. **Choose the inspection.** Select the sides and/or the roof. Set the stand-off distance, the image overlap and the camera lens.
+3. **Takeoff and landing.** Click the map for each.
+4. **Plan inspection.** The summary shows the number of viewpoints, the flight time, the distance and the coverage of each face.
 
-**Change** replaces one selected point and clears the previous route. **Start over** cancels pending requests and clears both points. After an error, **Plan route** can be retried without reselecting points. The numerical research scenarios remain available through the CLI rather than operator settings.
+After planning, the scene shows:
+
+- the route
+- the viewpoints, as purple points
+- the coverage on each face: green where two or more images see a cell, amber where one does and red where none does
+- the drone with its camera frustum
+
+The right-hand pane shows the simulated camera view. **Play** flies the planned reference at 1×, 2×, 5× or 10×, and the scrubber jumps to any time. A yellow border marks each capture hold.
+
+**Change** re-selects one point. Re-marking the ground clears the box. Every edit clears the plan, and replies to superseded requests are ignored. **Start over** clears everything. A click on the top that is less than 1 m or more than 120 m above the ground point is rejected with an explanation.
+
+The simulated drone follows the planned pose exactly, with no tracking error. The camera view renders the same map tiles from the drone pose. It is not a sensor model.
+
+The planner's decisions, frames, limits and API are described in [Inspection planning](INSPECTION.md).
 
 ## Administrator: map access
 
@@ -88,7 +103,8 @@ Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs 
 ## Developer contract
 
 - `GET /api/map-config` (BFF only) returns the selected browser credential and initial camera settings. Do not log this response.
-- `POST /api/mission/plan` accepts `{ "takeoff": { "longitude": ..., "latitude": ..., "height": ... }, "landing": { ... } }`. It returns the exact ENU `origin`, time-stamped reference samples, waypoints, distance, duration, geometry coverage and site label. Planning is stateless; the same request yields the same route.
+- `POST /api/inspection/plan` plans an inspection; see [Inspection planning](INSPECTION.md) for the request and response.
+- `POST /api/mission/plan` (point-to-point, kept for research use) accepts `{ "takeoff": { "longitude": ..., "latitude": ..., "height": ... }, "landing": { ... } }`. It returns the exact ENU `origin`, time-stamped reference samples, waypoints, distance, duration, geometry coverage and site label. Planning is stateless; the same request yields the same route.
 
 Selections must be at least 1 m apart, within 300 m horizontally and 100 m vertically. The fixed planning profile uses a 30 m cruise rise above the higher endpoint, with 3 m/s and 2 m/s² vehicle caps and conservative reference allocations. The service rejects routes beyond its workload limits. These are administrator/developer assumptions, not extra operator choices.
 
