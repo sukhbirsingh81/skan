@@ -34,10 +34,10 @@ With Node 22+, [uv](https://docs.astral.sh/uv/) and map/site settings configured
 ```sh
 npm --prefix frontend ci
 npm --prefix frontend run build
-sh scripts/serve.sh 8080
+uv run drone-traj serve --port 8080
 ```
 
-`uv` builds the Rust extension with maturin on first sync, so Cargo must be on `PATH`. The script starts the planner service on port 8081 and the BFF on 8080, both bound to loopback. Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The numerical libraries and CLI remain usable without the map. The BFF also forwards the research `GET /api/scenarios` and `POST /api/run` endpoints; `run` plans a scenario and returns its sampled reference.
+`uv` builds the Rust extension with maturin on first sync, so Cargo must be on `PATH`. The command runs the planner service on port 8081 and the BFF on 8080, both bound to loopback, in one process; Ctrl+C stops both. Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The numerical libraries and CLI remain usable without the map. The BFF also forwards the research `GET /api/scenarios` and `POST /api/run` endpoints; `run` plans a scenario and returns its sampled reference.
 
 ## Services and the Rust–Python boundary
 

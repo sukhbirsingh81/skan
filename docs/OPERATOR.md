@@ -85,18 +85,17 @@ After installing dependencies once, build and start from the repository root:
 ```sh
 npm --prefix frontend ci
 npm --prefix frontend run build
-sh scripts/serve.sh 8080
+uv run drone-traj serve --port 8080
 ```
 
-This starts the planner service on `127.0.0.1:8081` and the BFF on `127.0.0.1:8080`. To run them separately, for example under a process manager, start each with uvicorn from the repository root:
+This runs the planner service on `127.0.0.1:8081` and the BFF on `127.0.0.1:8080` in one process; Ctrl+C stops both. To run them separately, for example under a process manager, start one service per process:
 
 ```sh
-uv run uvicorn drone_traj.planner_service:create_app --factory --host 127.0.0.1 --port 8081
-DRONE_PLANNER_URL=http://127.0.0.1:8081 \
-  uv run uvicorn drone_traj.bff:create_app --factory --host 127.0.0.1 --port 8080
+uv run drone-traj serve --only planner --planner-port 8081
+uv run drone-traj serve --only bff --port 8080 --planner-url http://127.0.0.1:8081
 ```
 
-The planner reads `DRONE_SITE_MODEL` and `DRONE_ALLOW_FREE_SPACE`. The BFF reads the map settings, `DRONE_PLANNER_URL` (default `http://127.0.0.1:8081`) and `DRONE_STATIC_DIR` (default `frontend/dist`). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
+The planner reads `DRONE_SITE_MODEL` and `DRONE_ALLOW_FREE_SPACE`. The BFF reads the map settings, `DRONE_PLANNER_URL` when it is not given `--planner-url` (default `http://127.0.0.1:8081`) and `DRONE_STATIC_DIR` (default `frontend/dist`). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
 
 Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs internet access and eligible credentials. A failed provider load is shown as a map error; there is no substitute fake city or ellipsoid workflow. The loading deadline is 30 seconds, and unsupported depth picking produces a browser error rather than silently accepting sky clicks. Reload after correcting access settings.
 
