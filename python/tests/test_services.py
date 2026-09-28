@@ -1,6 +1,7 @@
 """The planner service and the BFF, wired together in process."""
 
 import json
+from pathlib import Path
 
 import httpx2 as httpx
 import pytest
@@ -160,3 +161,9 @@ def test_bff_reports_an_unreachable_planner(tmp_path):
         response = post(client, "/api/mission/plan", SELECTION)
     assert response.status_code == 502
     assert response.json() == {"error": "The planning service is unavailable."}
+
+
+def test_bff_serves_the_ui_bundled_in_the_package():
+    import drone_traj
+
+    assert Path(drone_traj.__file__).parent / "static" == bff.STATIC

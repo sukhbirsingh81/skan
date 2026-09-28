@@ -2,11 +2,13 @@ import { build } from 'esbuild';
 import { compile } from 'svelte/compiler';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 
-await mkdir('dist', { recursive: true });
+// The bundle ships inside the drone-traj Python package, which serves it.
+const out = '../python/drone_traj/static';
+await mkdir(out, { recursive: true });
 await build({
   entryPoints: ['src/main.ts'],
   bundle: true,
-  outdir: 'dist',
+  outdir: out,
   entryNames: 'app',
   format: 'esm',
   target: 'es2022',
@@ -28,7 +30,7 @@ await build({
   ],
 });
 await writeFile(
-  'dist/index.html',
+  `${out}/index.html`,
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>drone-traj · Flight planner</title><link rel="stylesheet" href="/app.css"></head><body><div id="app"></div><script type="module" src="/app.js"></script></body></html>`,
 );
-console.log('Built local flight viewer in frontend/dist');
+console.log('Built the operator UI into python/drone_traj/static');

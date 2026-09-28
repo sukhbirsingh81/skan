@@ -18,6 +18,8 @@ from drone_traj import settings, web
 from drone_traj.map_config import browser_config
 
 DEFAULT_PLANNER = "http://127.0.0.1:8081"
+# The operator UI built by `npm --prefix frontend run build`, shipped in this package.
+STATIC = Path(__file__).parent / "static"
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
@@ -35,7 +37,7 @@ def create_app(
     """Builds the BFF. `transport` lets tests route calls to an in-process planner."""
     settings.local_values()
     planner_url = planner_url or settings.value("DRONE_PLANNER_URL") or DEFAULT_PLANNER
-    assets = static_dir or Path(settings.value("DRONE_STATIC_DIR") or "frontend/dist")
+    assets = static_dir or Path(settings.value("DRONE_STATIC_DIR") or STATIC)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -83,7 +85,7 @@ def create_app(
             if not path.is_file():
                 raise web.ApiError(
                     404,
-                    "Dashboard asset is missing. Build the frontend in its repository directory.",
+                    "The operator UI is missing. Build it with npm --prefix frontend run build.",
                 )
             return FileResponse(path, media_type=media_type)
 

@@ -20,6 +20,10 @@ drone-traj = "drone_traj.cli:main"
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.14"]
 
+[tool.hatch.build]
+# The built operator UI is ignored by Git but ships in the package.
+artifacts = ["python/drone_traj/static/**"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["python/drone_traj"]
 

@@ -95,7 +95,7 @@ uv run drone-traj serve --only planner --planner-port 8081
 uv run drone-traj serve --only bff --port 8080 --planner-url http://127.0.0.1:8081
 ```
 
-The planner reads `DRONE_SITE_MODEL` and `DRONE_ALLOW_FREE_SPACE`. The BFF reads the map settings, `DRONE_PLANNER_URL` when it is not given `--planner-url` (default `http://127.0.0.1:8081`) and `DRONE_STATIC_DIR` (default `frontend/dist`). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
+The planner reads `DRONE_SITE_MODEL` and `DRONE_ALLOW_FREE_SPACE`. The BFF reads the map settings, `DRONE_PLANNER_URL` when it is not given `--planner-url` (default `http://127.0.0.1:8081`) and `DRONE_STATIC_DIR` (default: the UI bundled in the `drone_traj` package). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
 
 Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs internet access and eligible credentials. A failed provider load is shown as a map error; there is no substitute fake city or ellipsoid workflow. The loading deadline is 30 seconds, and unsupported depth picking produces a browser error rather than silently accepting sky clicks. Reload after correcting access settings.
 
