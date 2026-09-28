@@ -3,21 +3,16 @@
 Run the checks from the workspace root.
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-cargo run --locked -p planner --example basic_trajectory
-cargo run --locked -p planner --example advanced_trajectory
 npm --prefix frontend ci
-npm --prefix frontend run check
-npm --prefix frontend run test
-npm --prefix frontend run format:check
-npm --prefix frontend run build
-uv sync --locked
-uv run --locked ruff check python
-uv run --locked ruff format --check python
-uv run --locked pytest -q
+uv run drone-traj check
 ```
+
+`drone-traj check` runs, in order:
+- **Rust:** formatting, Clippy, the tests, both examples and the documentation.
+- **Frontend:** type checks, tests, formatting and the build.
+- **Python:** the lockfile check, Ruff and pytest.
+
+Pass `rust`, `frontend` or `python` to run one group.
 
 The Rust tests exercise the following cases.
 

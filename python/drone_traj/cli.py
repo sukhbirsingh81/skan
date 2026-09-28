@@ -1,15 +1,20 @@
-"""The `drone-traj` command: one entry point for running the services.
+"""The `drone-traj` command: one entry point for running and checking the project.
 
 `drone-traj serve` runs the planner service and the BFF in one process, each
 on its own loopback port, and stops both when either stops or on Ctrl+C.
 Use `--only` to run one of them, for example under a process manager.
+
+`drone-traj check` runs the repository checks: Rust, frontend and Python.
 """
 
 import argparse
 import asyncio
 import contextlib
 import ipaddress
+import os
+import subprocess
 import sys
+from pathlib import Path
 
 import uvicorn
 
@@ -49,7 +54,63 @@ def parser() -> argparse.ArgumentParser:
         "--planner-url",
         help="with --only bff: where the planner runs (default: --host and --planner-port)",
     )
+    check = commands.add_parser("check", help="run the repository checks")
+    check.add_argument(
+        "groups",
+        nargs="*",
+        choices=[*CHECKS, []],
+        metavar="GROUP",
+        help=f"any of {', '.join(CHECKS)} (default: all)",
+    )
     return root
+
+
+# Each step is a command run from the repository root. Frontend checks need
+# `npm --prefix frontend ci` first; Rust checks need Cargo on PATH.
+CHECKS: dict[str, list[list[str]]] = {
+    "rust": [
+        ["cargo", "fmt", "--all", "--", "--check"],
+        ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"],
+        ["cargo", "test", "--workspace", "--locked"],
+        ["cargo", "run", "--locked", "--quiet", "--example", "basic_trajectory"],
+        ["cargo", "run", "--locked", "--quiet", "--example", "advanced_trajectory"],
+        ["cargo", "doc", "--workspace", "--no-deps", "--locked"],
+    ],
+    "frontend": [
+        ["npm", "--prefix", "frontend", "run", "check"],
+        ["npm", "--prefix", "frontend", "test"],
+        ["npm", "--prefix", "frontend", "run", "format:check"],
+        ["npm", "--prefix", "frontend", "run", "build"],
+    ],
+    "python": [
+        ["uv", "lock", "--check"],
+        [sys.executable, "-m", "ruff", "check", "python"],
+        [sys.executable, "-m", "ruff", "format", "--check", "python"],
+        [sys.executable, "-m", "pytest", "-q"],
+    ],
+}
+
+
+def repository_root(start: Path) -> Path:
+    """The nearest directory holding the Cargo workspace and the frontend."""
+    for directory in (start, *start.parents):
+        if (directory / "Cargo.toml").is_file() and (directory / "frontend").is_dir():
+            return directory
+    raise SystemExit("drone-traj: run checks from inside the repository")
+
+
+def check(groups: list[str]) -> int:
+    root = repository_root(Path.cwd())
+    environment = {**os.environ, "RUSTDOCFLAGS": "-D warnings"}
+    for group in groups or list(CHECKS):
+        for step in CHECKS[group]:
+            print(f"drone-traj check: {' '.join(step)}", file=sys.stderr, flush=True)
+            result = subprocess.run(step, cwd=root, env=environment)
+            if result.returncode != 0:
+                print(f"drone-traj check: failed ({group})", file=sys.stderr)
+                return result.returncode
+    print("drone-traj check: all checks passed", file=sys.stderr)
+    return 0
 
 
 def servers(args: argparse.Namespace) -> list[uvicorn.Server]:
@@ -86,6 +147,8 @@ async def run(running: list[uvicorn.Server]) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(argv)
+    if args.command == "check":
+        raise SystemExit(check(args.groups))
     if args.command == "serve":
         running = servers(args)
         print(

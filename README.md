@@ -86,19 +86,11 @@ The planner guarantees clearance for the reference centerline against the stated
 ## Check
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-npm --prefix frontend run check
-npm --prefix frontend test
-npm --prefix frontend run format:check
-npm --prefix frontend run build
-uv sync --locked
-uv run --locked ruff check python
-uv run --locked ruff format --check python
-uv run --locked pytest -q
+npm --prefix frontend ci          # once
+uv run drone-traj check           # Rust, frontend and Python
+uv run drone-traj check python    # or any of: rust, frontend, python
 ```
 
-After installing frontend dependencies, `sh scripts/check.sh` runs the full set, including both examples and public API documentation.
+The Rust group includes both examples and the public API documentation. Each group stops at its first failure.
 
 The committed dependency lockfiles support reproducible setup. Initial dependency installation needs registry access.
