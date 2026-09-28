@@ -7,7 +7,7 @@ rust-version.workspace = true
 publish = false
 
 [lib]
-name = "_core"
+name = "drone_traj_core"
 crate-type = ["cdylib", "rlib"]
 
 [lints]

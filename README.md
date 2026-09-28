@@ -46,7 +46,7 @@ uv run drone-traj serve --port 8080
 | Planner backend | `drone_traj.planner_service` | Research and mission planning API over the Rust core; holds the site-model configuration |
 | BFF | `drone_traj.bff` | Serves the built frontend and runtime map settings; validates requests at the edge and forwards API calls to the planner |
 
-The Rust core is compiled into the Python extension module `drone_traj._core` with [PyO3](https://pyo3.rs) and built by [maturin](https://www.maturin.rs). PyO3 plays the role for Rust that pybind11 plays for C++: native functions, classes and exceptions defined in Rust, with no hand-written C ABI. The extension targets the stable ABI for Python 3.11 and later (`abi3-py311`), so one wheel serves every supported interpreter. Request bodies cross the boundary as JSON bytes and Rust's serialized output is returned unchanged, so Python never builds objects for the reference arrays. Rust releases the GIL while it parses, plans and serializes, and the planner runs up to four computations in parallel on worker threads. It answers 503 when all four are busy.
+The Rust core is compiled into the Python extension module `drone_traj_core` with [PyO3](https://pyo3.rs) and built by [maturin](https://www.maturin.rs). It is a separate package, `drone-traj-core` in `crates/py`, in a uv workspace with the pure-Python `drone-traj` services package. Only building the core needs Cargo. uv rebuilds it when Rust sources change, and editing the Python services never triggers a Rust build. PyO3 plays the role for Rust that pybind11 plays for C++: native functions, classes and exceptions defined in Rust, with no hand-written C ABI. The extension targets the stable ABI for Python 3.11 and later (`abi3-py311`), so one wheel serves every supported interpreter. Request bodies cross the boundary as JSON bytes and Rust's serialized output is returned unchanged, so Python never builds objects for the reference arrays. Rust releases the GIL while it parses, plans and serializes, and the planner runs up to four computations in parallel on worker threads. It answers 503 when all four are busy.
 
 ```python
 import drone_traj
@@ -77,8 +77,8 @@ The planner guarantees clearance for the reference centerline against the stated
 | `common` | Validated quantities, reference interface and wind model |
 | `planner` | Baseline and quintic references, geometry, route search and mean-wind certificates |
 | `drone-app` | Validated scenarios, JSON export and geographic missions |
-| `drone-traj-py` | PyO3 bindings that build the `drone_traj._core` extension |
-| `python/drone_traj` | FastAPI planner service, BFF, local settings and map configuration |
+| `crates/py` | The `drone-traj-core` Python package: PyO3 bindings built into the `drone_traj_core` extension |
+| `python/drone_traj` | The `drone-traj` Python package: FastAPI planner service, BFF, the `drone-traj` command, settings and map configuration |
 | `frontend` | Simple operator steps, photorealistic map picking and route display |
 
 [Architecture decisions](CONTEXT.md) · [Methods, equations and primary references](docs/METHODS.md) · [Validation scope](docs/VALIDATION.md)

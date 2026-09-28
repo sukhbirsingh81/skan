@@ -1,4 +1,5 @@
-//! Python bindings for the Rust planning core, built with PyO3 and maturin.
+//! Python bindings for the Rust planning core, built with PyO3 and maturin into
+//! the `drone_traj_core` extension module of the `drone-traj-core` package.
 //!
 //! Requests and responses cross the boundary as UTF-8 JSON bytes. The HTTP
 //! services forward request bodies unchanged and return the serialized output
@@ -18,31 +19,31 @@ use pyo3::{create_exception, exceptions::PyValueError, prelude::*, types::PyByte
 use serde::Serialize;
 
 create_exception!(
-    _core,
+    drone_traj_core,
     PlanningError,
     PyValueError,
     "Base class for every planning failure raised by the Rust core."
 );
 create_exception!(
-    _core,
+    drone_traj_core,
     MalformedRequest,
     PlanningError,
     "The request body is not valid JSON for the expected fields."
 );
 create_exception!(
-    _core,
+    drone_traj_core,
     InvalidRequest,
     PlanningError,
     "The request is well formed but outside the supported planning domain."
 );
 create_exception!(
-    _core,
+    drone_traj_core,
     PlanningUnavailable,
     PlanningError,
     "Mission planning is not configured for this service."
 );
 create_exception!(
-    _core,
+    drone_traj_core,
     PlanningFailed,
     PlanningError,
     "Planning or sampling failed unexpectedly."
@@ -108,7 +109,7 @@ fn run_scenario_json<'py>(py: Python<'py>, request: &[u8]) -> PyResult<Bound<'py
 
 /// Mission planning geometry: an independent site model, an explicit
 /// free-space demonstration, or a disabled planner with an operator message.
-#[pyclass(frozen, module = "drone_traj._core")]
+#[pyclass(frozen, module = "drone_traj_core")]
 struct MissionPlanner {
     service: MissionService,
 }
@@ -156,9 +157,9 @@ impl MissionPlanner {
     }
 }
 
-/// The compiled extension module `drone_traj._core`.
+/// The compiled extension module `drone_traj_core`.
 #[pymodule]
-fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
+fn drone_traj_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = module.py();
     module.add("SCHEMA_VERSION", SCHEMA_VERSION)?;
     module.add_function(wrap_pyfunction!(presets_json, module)?)?;

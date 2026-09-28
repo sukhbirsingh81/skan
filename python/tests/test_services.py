@@ -4,10 +4,10 @@ import json
 
 import httpx2 as httpx
 import pytest
+from drone_traj_core import MissionPlanner
 from fastapi.testclient import TestClient
 
 from drone_traj import bff, planner_service
-from drone_traj._core import MissionPlanner
 from drone_traj.web import loopback_host
 
 SELECTION = json.dumps(

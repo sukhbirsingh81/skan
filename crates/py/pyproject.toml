@@ -1,0 +1,29 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "drone-traj-core"
+version = "0.1.0"
+description = "Rust planning core of drone-traj, compiled with PyO3."
+requires-python = ">=3.11"
+
+[tool.maturin]
+module-name = "drone_traj_core"
+locked = true
+
+[tool.uv]
+# Rebuild the extension whenever the Rust sources or the lockfile change.
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "Cargo.toml" },
+  { file = "src/**/*.rs" },
+  { file = "../../Cargo.toml" },
+  { file = "../../Cargo.lock" },
+  { file = "../app/Cargo.toml" },
+  { file = "../app/src/**/*.rs" },
+  { file = "../planner/Cargo.toml" },
+  { file = "../planner/src/**/*.rs" },
+  { file = "../common/Cargo.toml" },
+  { file = "../common/src/**/*.rs" },
+]

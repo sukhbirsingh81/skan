@@ -1,6 +1,6 @@
 """Backend planning service: a FastAPI front for the Rust planning core.
 
-All computation runs in the compiled `drone_traj._core` extension on worker
+All computation runs in the compiled `drone_traj_core` extension on worker
 threads with the GIL released. Request bodies go to Rust unparsed and the JSON
 it produces is returned as-is, so Python never walks the reference arrays.
 
@@ -11,11 +11,9 @@ import logging
 from collections.abc import Callable
 
 import anyio.to_thread
+import drone_traj_core as _core
 from anyio import CapacityLimiter
-from fastapi import FastAPI, Request, Response
-
-from drone_traj import _core, settings, web
-from drone_traj._core import (
+from drone_traj_core import (
     InvalidRequest,
     MalformedRequest,
     MissionPlanner,
@@ -23,6 +21,9 @@ from drone_traj._core import (
     PlanningFailed,
     PlanningUnavailable,
 )
+from fastapi import FastAPI, Request, Response
+
+from drone_traj import settings, web
 
 MAX_WORKERS = 4
 NOT_CONFIGURED = "Planning is not configured for this site. Contact your administrator."
