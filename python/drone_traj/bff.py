@@ -6,6 +6,7 @@ returns its status and JSON unchanged. Run with
 `uvicorn drone_traj.bff:create_app --factory`.
 """
 
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -25,7 +26,11 @@ ASSETS = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
+# Fonts and images the bundle references, served by plain file name from `assets/`.
+MEDIA = {".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png"}
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 TIMEOUT = httpx.Timeout(30.0, connect=2.0)
 
 
@@ -93,5 +98,15 @@ def create_app(
 
     for route, (name, media_type) in ASSETS.items():
         app.add_api_route(route, asset(name, media_type), methods=["GET"], include_in_schema=False)
+
+    @app.get("/assets/{name}", include_in_schema=False)
+    async def bundled(name: str) -> FileResponse:
+        media_type = MEDIA.get(Path(name).suffix)
+        path = assets / "assets" / name
+        if not (SAFE_NAME.fullmatch(name) and media_type and path.is_file()):
+            raise web.ApiError(404, "Not found.")
+        return FileResponse(
+            path, media_type=media_type, headers={"cache-control": "max-age=31536000, immutable"}
+        )
 
     return app

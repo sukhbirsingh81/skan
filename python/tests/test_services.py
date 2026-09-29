@@ -30,6 +30,10 @@ def planner():
 @pytest.fixture
 def frontend(tmp_path):
     (tmp_path / "index.html").write_text("<!doctype html>")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "inter-ab12.woff2").write_bytes(b"wOF2")
+    (tmp_path / "assets" / "notes.txt").write_text("private")
+    (tmp_path / "secret.svg").write_text("<svg/>")
     upstream = planner_service.create_app(MissionPlanner.free_space())
     app = bff.create_app("http://127.0.0.1:8081", tmp_path, httpx.ASGITransport(app=upstream))
     with TestClient(app, base_url="http://127.0.0.1:8080") as client:
@@ -148,6 +152,12 @@ def test_bff_serves_exact_assets_and_map_config(frontend, monkeypatch):
     assert index.headers["content-type"].startswith("text/html")
     assert frontend.get("/app.js").status_code == 404
     assert frontend.get("/../pyproject.toml").status_code == 404
+    font = frontend.get("/assets/inter-ab12.woff2")
+    assert font.status_code == 200
+    assert font.headers["content-type"] == "font/woff2"
+    assert "immutable" in font.headers["cache-control"]
+    for path in ["/assets/notes.txt", "/assets/..%2Fsecret.svg", "/assets/.hidden.svg"]:
+        assert frontend.get(path).status_code == 404, path
     assert frontend.get("/api/map-config").json()["configured"] is False
     assert frontend.get("/docs").status_code == 404
 
