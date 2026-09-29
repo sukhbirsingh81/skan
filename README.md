@@ -6,7 +6,28 @@ The project currently concentrates on 4D planning. Tracking (point-mass and tube
 
 ## Run
 
-Use Rust/Cargo 1.100.0 or later. The numerical libraries and examples do not require Node or a browser.
+Settings such as the map credential and the site model go in an ignored project-root `.env`; copy `.env.example`. See the [operator guide](docs/OPERATOR.md).
+
+From a checkout, with [uv](https://docs.astral.sh/uv/), Rust/Cargo 1.100.0 or later and Node 22+:
+
+```sh
+npm --prefix frontend ci && npm --prefix frontend run build   # builds the UI into the package
+uv run drone-traj serve                                       # open http://127.0.0.1:8080
+```
+
+The first `uv run` compiles the Rust core. After that, uv rebuilds it only when Rust sources change. What each kind of work needs:
+
+| You are… | You need | Run |
+| --- | --- | --- |
+| Running the app from built packages | uv | `uv tool install drone_traj-*.whl --with drone_traj_core-*.whl`, then `drone-traj serve` |
+| Changing the Python services | uv | `uv run drone-traj serve` |
+| Changing the UI | uv, Node | `npm --prefix frontend run build`, then serve |
+| Changing the Rust core | uv, Cargo | `uv run drone-traj serve` (rebuilds the core) |
+| Checking everything | uv, Cargo, Node | `uv run drone-traj check` |
+
+To build the two wheels, run `uv build --all-packages`. The `drone-traj-core` wheel is platform-specific and targets the stable ABI of Python 3.11 and later. The `drone-traj` wheel is pure Python and contains the built UI.
+
+The numerical libraries and research CLI also run on Cargo alone:
 
 ```sh
 cargo run --locked --example basic_trajectory
@@ -29,15 +50,7 @@ The 3D scene shows the route, the viewpoints, the per-face coverage and the dron
 
 An administrator configures an eligible Cesium ion token or Google Map Tiles API key, plus independently supplied site geometry. An explicit free-space demonstration is available when building data is not configured and is labeled accordingly. The photorealistic map is not silently treated as a collision model. See the [map setup and operator guide](docs/OPERATOR.md).
 
-With Node 22+, [uv](https://docs.astral.sh/uv/) and map/site settings configured in an ignored project-root `.env` (copy `.env.example`) or the process environment:
-
-```sh
-npm --prefix frontend ci
-npm --prefix frontend run build
-uv run drone-traj serve --port 8080
-```
-
-`uv` builds the Rust extension with maturin on first sync, so Cargo must be on `PATH`. The command runs the planner service on port 8081 and the BFF on 8080, both bound to loopback, in one process; Ctrl+C stops both. Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The numerical libraries and CLI remain usable without the map. The BFF also forwards the research `GET /api/scenarios` and `POST /api/run` endpoints; `run` plans a scenario and returns its sampled reference.
+`uv run drone-traj serve` runs the planner service on port 8081 and the BFF on 8080, both bound to loopback, in one process; Ctrl+C stops both. Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The BFF also forwards the research `GET /api/scenarios` and `POST /api/run` endpoints; `run` plans a scenario and returns its sampled reference.
 
 ## Services and the Rust–Python boundary
 
