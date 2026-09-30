@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import AccountMenu from './AccountMenu.svelte';
   import CameraView from './CameraView.svelte';
   import ControlCenter from './ControlCenter.svelte';
   import type { Actions } from './ControlCenter.svelte';
@@ -31,6 +32,9 @@
   } from './inspection';
   import type { GeoPoint } from './inspection';
   import { isCapturing, lastCapture, poseAt } from './playback';
+  import type { Session } from './session';
+
+  let { session, onSignOut }: { session: Session; onSignOut: () => void } = $props();
 
   let mission = $state.raw(createInspection());
   let step = $state(0);
@@ -280,6 +284,8 @@
     <Logo size={28} wordmark />
     <span class="product">Inspection planner</span>
   </div>
+
+  <AccountMenu {session} {onSignOut} />
 
   {#if mapReady && prompt}
     <div class="prompt glass" class:notice={!!mission.notice || missed} role="status">
