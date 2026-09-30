@@ -7,7 +7,7 @@ import {
   frustumPath,
 } from './geo';
 import type { CoverageLevel } from './geo';
-import type { GeoPoint, InspectionPlan, PoseSample, TargetBox } from './inspection';
+import type { Face, GeoPoint, InspectionPlan, PoseSample, TargetBox } from './inspection';
 import type { Vec3 } from './types';
 
 export interface MapConfig {
@@ -25,20 +25,34 @@ export interface MapCallbacks {
   onError: (message: string) => void;
 }
 
-export interface Markers {
-  base: GeoPoint | null;
-  takeoff: GeoPoint | null;
-  landing: GeoPoint | null;
+export type MarkerKind = 'ground' | 'corner' | 'takeoff' | 'landing';
+
+/** A labelled pin on the map; `id` keeps it in place while it is unchanged. */
+export interface Marker {
+  id: string;
+  kind: MarkerKind;
+  point: GeoPoint;
+  label: string;
 }
 
 export interface MissionMapController {
   setPicking: (enabled: boolean) => void;
-  setMarkers: (markers: Markers) => void;
-  /** Draws the marked box; it fades once coverage is drawn on its faces. */
-  setTarget: (target: TargetBox | null) => void;
+  setMarkers: (markers: Marker[]) => void;
+  /**
+   * Draws the marked box with the chosen faces highlighted and labelled. The
+   * highlights give way to the coverage once a plan is shown.
+   */
+  setTarget: (target: TargetBox | null, faces?: Face[]) => void;
   setPlan: (plan: InspectionPlan | null) => void;
+  /** Flies the camera to look at the box from a little above and in front. */
+  frame: (target: TargetBox) => void;
   /** Moves the drone and its camera frustum; null hides them. */
   setPose: (pose: PoseSample | null) => void;
+  /**
+   * Finds a place with Google's geocoder, as the photorealistic tiles require, and
+   * flies to it. Resolves to the place's name, or null when nothing matches.
+   */
+  search: (query: string) => Promise<string | null>;
   destroy: () => void;
 }
 
@@ -146,14 +160,39 @@ function googleTileset(C: any, config: MapConfig, maximumScreenSpaceError: numbe
 }
 
 export const COVERAGE_COLORS: Record<CoverageLevel, string> = {
-  missed: '#dc2626',
-  single: '#f59e0b',
-  multiple: '#16a34a',
+  missed: '#ff3b30',
+  single: '#ff9f0a',
+  multiple: '#30d158',
 };
-const TARGET_COLOR = '#f59e0b';
-const ROUTE_COLOR = '#2463eb';
-const VIEWPOINT_COLOR = '#7c3aed';
-const DRONE_COLOR = '#0f172a';
+const TARGET_COLOR = '#ffffff';
+const FACE_COLOR = '#0a84ff';
+const EDGE_COLOR = '#ffd60a';
+const ROUTE_COLOR = '#0a84ff';
+const VIEWPOINT_COLOR = '#5e5ce6';
+const DRONE_COLOR = '#1d1d1f';
+const MARKER_COLORS: Record<MarkerKind, string> = {
+  ground: '#8e8e93',
+  corner: '#0a84ff',
+  takeoff: '#30a14e',
+  landing: '#0a84ff',
+};
+const FACE_NAMES: Record<Face, string> = {
+  front: 'Front',
+  right: 'Right',
+  back: 'Back',
+  left: 'Left',
+  roof: 'Roof',
+};
+// Cesium rasterises labels glyph by glyph; a system face avoids clipped web-font capitals.
+const LABEL_FONT = '600 14px system-ui, -apple-system, "Segoe UI", sans-serif';
+
+/** Base corner indices (see `boxCorners`) spanned by each side. */
+const SIDE_CORNERS: Partial<Record<Face, [number, number]>> = {
+  front: [0, 1],
+  right: [1, 2],
+  back: [2, 3],
+  left: [3, 0],
+};
 
 /** One flat-shaded instance per coverage cell, in a single primitive. */
 export function coveragePrimitive(C: any, plan: InspectionPlan): any {
@@ -199,6 +238,8 @@ export function coveragePrimitive(C: any, plan: InspectionPlan): any {
   });
 }
 
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
 /** Google tiles are rendered in place; no tile geometry is extracted for planning. */
 export async function createMissionMap(
   element: HTMLElement,
@@ -213,6 +254,7 @@ export async function createMissionMap(
   if (options.signal?.aborted) throw new Error(cancelled);
   let C: any,
     viewer: any,
+    geocoder: any,
     tileset: any = null,
     handler: any = null;
   let disposed = false,
@@ -262,6 +304,13 @@ export async function createMissionMap(
         'This browser cannot select 3D surfaces. Open the map in a browser with WebGL depth support.';
       throw new Error();
     }
+    geocoder =
+      config.provider === 'google'
+        ? new C.GoogleGeocoderService({ key: config.google_api_key })
+        : new C.IonGeocoderService({
+            scene: viewer.scene,
+            geocodeProviderType: C.IonGeocodeProviderType.GOOGLE,
+          });
     failure = accessError;
     const load = googleTileset(C, config, 8).then((loaded: any) => {
       if (disposed) {
@@ -316,34 +365,32 @@ export async function createMissionMap(
   }
 
   const color = (css: string, alpha = 1) => C.Color.fromCssColorString(css).withAlpha(alpha);
+  const label = (text: string, offset: number) => ({
+    text,
+    font: LABEL_FONT,
+    fillColor: color('#1d1d1f'),
+    showBackground: true,
+    backgroundColor: color('#ffffff', 0.92),
+    backgroundPadding: new C.Cartesian2(8, 5),
+    pixelOffset: new C.Cartesian2(0, offset),
+    disableDepthTestDistance: Infinity,
+  });
   function marker(point: GeoPoint, text: string, css: string) {
     return viewer.entities.add({
       position: C.Cartesian3.fromDegrees(point.longitude, point.latitude, point.height),
       point: {
-        pixelSize: 12,
+        pixelSize: 14,
         color: color(css),
         outlineColor: C.Color.WHITE,
         outlineWidth: 3,
         disableDepthTestDistance: Infinity,
       },
-      label: {
-        text,
-        font: '14px sans-serif',
-        fillColor: C.Color.WHITE,
-        showBackground: true,
-        backgroundColor: color('#172033', 0.9),
-        pixelOffset: new C.Cartesian2(0, -30),
-        disableDepthTestDistance: Infinity,
-      },
+      label: label(text, -28),
     });
   }
-  const markerStyles: Record<keyof Markers, [string, string]> = {
-    base: ['Ground', '#64748b'],
-    takeoff: ['Takeoff', '#168760'],
-    landing: ['Landing', '#1d4ed8'],
-  };
-  const markerEntities: Partial<Record<keyof Markers, { key: string; entity: any }>> = {};
-  let targetEntity: any = null,
+  const markerEntities = new Map<string, { key: string; entity: any }>();
+  let targetEntities: any[] = [],
+    faceEntities: any[] = [],
     targetKey = '';
   let planned: InspectionPlan | null = null;
   let planEntities: any[] = [];
@@ -362,45 +409,153 @@ export async function createMissionMap(
   }
 
   return {
+    frame(target) {
+      if (disposed) return;
+      const centre = localToWorld(C, target.center, [0, 0, target.height / 2]);
+      const size = Math.hypot(target.width, target.depth, target.height);
+      viewer.camera.flyToBoundingSphere(new C.BoundingSphere(centre, size / 2), {
+        duration: 1.2,
+        offset: new C.HeadingPitchRange(
+          viewer.camera.heading,
+          C.Math.toRadians(-35),
+          Math.max(70, 2.6 * size),
+        ),
+      });
+    },
+    async search(query) {
+      const text = query.trim();
+      if (disposed || !text) return null;
+      let results: any[];
+      try {
+        results = await geocoder.geocode(text);
+      } catch {
+        throw new Error('Search is unavailable right now. Move the map by hand instead.');
+      }
+      const found = results?.[0];
+      if (disposed || !found?.destination) return null;
+      const destination = found.destination;
+      const isRectangle = destination instanceof C.Rectangle;
+      const centre = C.Cartographic.fromCartesian(
+        isRectangle ? C.Cartographic.toCartesian(C.Rectangle.center(destination)) : destination,
+      );
+      // Geocoder results sit on the ellipsoid; find the real surface height first.
+      centre.height = 0;
+      try {
+        const [sampled] = await viewer.scene.sampleHeightMostDetailed([centre]);
+        if (Number.isFinite(sampled?.height)) centre.height = sampled.height;
+      } catch {
+        // Keep the ellipsoid height; the view is still roughly right.
+      }
+      if (disposed) return null;
+      const span = isRectangle ? Math.max(destination.width, destination.height) * 6_378_137 : 0;
+      viewer.camera.flyToBoundingSphere(
+        new C.BoundingSphere(C.Cartographic.toCartesian(centre), 1),
+        {
+          duration: 1.5,
+          offset: new C.HeadingPitchRange(0, C.Math.toRadians(-40), clamp(span, 250, 3000)),
+        },
+      );
+      return String(found.displayName ?? text);
+    },
     setPicking(enabled) {
       picking = enabled;
     },
     setMarkers(markers) {
       if (disposed) return;
-      for (const name of Object.keys(markerStyles) as (keyof Markers)[]) {
-        const point = markers[name];
-        const key = JSON.stringify(point);
-        if (markerEntities[name]?.key === key) continue;
-        if (markerEntities[name]) viewer.entities.remove(markerEntities[name].entity);
-        delete markerEntities[name];
-        if (point) {
-          const [text, css] = markerStyles[name];
-          markerEntities[name] = { key, entity: marker(point, text, css) };
-        }
+      const wanted = new Map(markers.map((m) => [m.id, m]));
+      for (const [id, drawn] of markerEntities) {
+        const next = wanted.get(id);
+        if (next && drawn.key === JSON.stringify(next)) continue;
+        viewer.entities.remove(drawn.entity);
+        markerEntities.delete(id);
+      }
+      for (const [id, m] of wanted) {
+        if (markerEntities.has(id)) continue;
+        markerEntities.set(id, {
+          key: JSON.stringify(m),
+          entity: marker(m.point, m.label, MARKER_COLORS[m.kind]),
+        });
       }
       render();
     },
-    setTarget(target) {
+    setTarget(target, faces = []) {
       if (disposed) return;
-      const key = JSON.stringify(target);
+      const key = JSON.stringify([target, faces]);
       if (key === targetKey) return;
       targetKey = key;
-      if (targetEntity) viewer.entities.remove(targetEntity);
-      targetEntity = null;
+      for (const entity of [...targetEntities, ...faceEntities]) viewer.entities.remove(entity);
+      targetEntities = [];
+      faceEntities = [];
       if (target) {
+        const base = target.center.height,
+          top = base + target.height;
         const corners = boxCorners(target.width, target.depth, target.rotation).map((corner) =>
           localToWorld(C, target.center, corner),
         );
-        targetEntity = viewer.entities.add({
-          polygon: {
-            hierarchy: new C.PolygonHierarchy(corners),
-            height: target.center.height,
-            extrudedHeight: target.center.height + target.height,
-            material: color(TARGET_COLOR, planned ? 0.08 : 0.3),
-            outline: true,
-            outlineColor: color(TARGET_COLOR),
-          },
-        });
+        targetEntities.push(
+          viewer.entities.add({
+            polygon: {
+              hierarchy: new C.PolygonHierarchy(corners),
+              height: base,
+              extrudedHeight: top,
+              material: color(TARGET_COLOR, planned ? 0.06 : 0.3),
+              outline: false,
+            },
+          }),
+        );
+        // Every edge in one path (some retraced), drawn through the photorealistic mesh.
+        const tops = boxCorners(target.width, target.depth, target.rotation).map(([x, y]) =>
+          localToWorld(C, target.center, [x, y, target.height]),
+        );
+        const [b0, b1, b2, b3] = corners,
+          [t0, t1, t2, t3] = tops;
+        targetEntities.push(
+          viewer.entities.add({
+            polyline: {
+              positions: [b0, b1, b2, b3, b0, t0, t1, b1, t1, t2, b2, t2, t3, b3, t3, t0],
+              width: 2.5,
+              arcType: C.ArcType.NONE,
+              material: color(EDGE_COLOR),
+              depthFailMaterial: color(EDGE_COLOR, 0.45),
+            },
+          }),
+        );
+        const local = boxCorners(target.width, target.depth, target.rotation);
+        for (const face of faces) {
+          const pair = SIDE_CORNERS[face];
+          const graphics = pair
+            ? {
+                wall: {
+                  positions: pair.map((i) => corners[i]),
+                  minimumHeights: [base, base],
+                  maximumHeights: [top, top],
+                  material: color(FACE_COLOR, 0.45),
+                },
+              }
+            : {
+                polygon: {
+                  hierarchy: new C.PolygonHierarchy(corners),
+                  height: top,
+                  material: color(FACE_COLOR, 0.45),
+                },
+              };
+          const [x, y] = pair
+            ? [0, 1].map((k) => (local[pair[0]][k] + local[pair[1]][k]) / 2)
+            : [0, 0];
+          const anchor = localToWorld(C, target.center, [
+            x,
+            y,
+            pair ? target.height / 2 : target.height,
+          ]);
+          faceEntities.push(viewer.entities.add({ ...graphics, show: !planned }));
+          faceEntities.push(
+            viewer.entities.add({
+              position: anchor,
+              label: label(FACE_NAMES[face], 0),
+              show: !planned,
+            }),
+          );
+        }
       }
       render();
     },
@@ -408,7 +563,10 @@ export async function createMissionMap(
       if (disposed || plan === planned) return;
       clearPlan();
       planned = plan;
-      if (targetEntity) targetEntity.polygon.material = color(TARGET_COLOR, plan ? 0.08 : 0.3);
+      // The first target entity is the box; the second is its edge outline.
+      if (targetEntities[0])
+        targetEntities[0].polygon.material = color(TARGET_COLOR, plan ? 0.06 : 0.3);
+      for (const entity of faceEntities) entity.show = !plan;
       if (plan) {
         const world = (local: Vec3) => localToWorld(C, plan.origin, local);
         const positions = plan.reference.map((sample) => world(sample.position));
@@ -443,7 +601,7 @@ export async function createMissionMap(
         drone = viewer.entities.add({
           position: positions[0],
           point: {
-            pixelSize: 14,
+            pixelSize: 16,
             color: color(DRONE_COLOR),
             outlineColor: C.Color.WHITE,
             outlineWidth: 3,

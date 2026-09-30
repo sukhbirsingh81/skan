@@ -1,15 +1,15 @@
 /**
  * Operator workflow for an inspection mission, as a pure state machine.
  *
- * 1. Mark the structure: click the ground beside it (base height), then its top
- *    (centre and height), then adjust the box to match the 3D map.
- * 2. Choose what to inspect and from how far.
- * 3. Place takeoff and landing.
- * 4. Plan, then play the flight back.
+ * The control centre walks through it one step at a time: mark the ground, then
+ * the top of the structure, shape its footprint, choose the surfaces and camera,
+ * place takeoff and landing, then plan and play the flight. Only one map
+ * selection is active at a time (`selecting`).
  *
  * Every edit increments `version` and clears the plan, so late planner replies
  * for an older request are ignored.
  */
+import { fromLocal, imageFootprint, stationCount, toLocal, traceFootprint } from './geo';
 import type { Vec3 } from './types';
 
 export interface GeoPoint {
@@ -20,6 +20,7 @@ export interface GeoPoint {
 
 export type Face = 'front' | 'right' | 'back' | 'left' | 'roof';
 export const SIDES: Face[] = ['front', 'right', 'back', 'left'];
+export const ALL_FACES: Face[] = [...SIDES, 'roof'];
 
 /** The marked structure: a box standing on `center`, which carries the base height. */
 export interface TargetBox {
@@ -31,11 +32,20 @@ export interface TargetBox {
 }
 
 export interface InspectionSettings {
+  faces: Face[];
+  /** Distance from each surface to the camera, in metres. */
   standoff: number;
+  /** Fraction shared by neighbouring images. */
   overlap: number;
-  sides: boolean;
-  roof: boolean;
   horizontal_fov: number;
+  /** Image width divided by height. */
+  aspect: number;
+  /** Hold at each viewpoint, in seconds. */
+  dwell: number;
+  /** Lowest camera height above the base, in metres. */
+  min_height: number;
+  /** Image width in pixels; only used to estimate the detail. */
+  image_width: number;
 }
 
 export interface PoseSample {
@@ -84,8 +94,9 @@ export interface InspectionPlan {
   coverage: { fraction: number; faces: FaceCoverage[] };
 }
 
-export type Pick = 'base' | 'roof' | 'takeoff' | 'landing';
-export type Stage = 'marking' | 'ready' | 'planning' | 'planned' | 'error';
+/** Map selections: ground, top, footprint corners, takeoff and landing. */
+export type Pick = 'base' | 'roof' | 'corner' | 'takeoff' | 'landing';
+export type Stage = 'editing' | 'planning' | 'planned' | 'error';
 
 export interface InspectionState {
   readonly stage: Stage;
@@ -93,8 +104,11 @@ export interface InspectionState {
   readonly selecting: Pick | null;
   readonly base: GeoPoint | null;
   readonly target: TargetBox | null;
+  /** Corners traced so far while `selecting` is `corner`. */
+  readonly corners: GeoPoint[];
   readonly takeoff: GeoPoint | null;
   readonly landing: GeoPoint | null;
+  readonly landAtTakeoff: boolean;
   readonly settings: InspectionSettings;
   readonly plan: InspectionPlan | null;
   readonly error: string;
@@ -110,28 +124,36 @@ export const LIMITS = {
   standoff: { min: 3, max: 40 },
   overlap: { min: 0, max: 0.9 },
   horizontal_fov: { min: 20, max: 120 },
+  aspect: { min: 0.5, max: 2.5 },
+  dwell: { min: 0.1, max: 10 },
+  min_height: { min: 1, max: 50 },
+  image_width: { min: 640, max: 12_000 },
 } as const;
 
 export const DEFAULT_SETTINGS: InspectionSettings = {
+  faces: [...ALL_FACES],
   standoff: 10,
   overlap: 0.7,
-  sides: true,
-  roof: true,
   horizontal_fov: 84,
+  aspect: 4 / 3,
+  dwell: 1,
+  min_height: 2,
+  image_width: 5280,
 };
 export const DEFAULT_FOOTPRINT = 15;
-const ASPECT = 4 / 3;
 
 export function createInspection(): InspectionState {
   return {
-    stage: 'marking',
+    stage: 'editing',
     version: 0,
     selecting: 'base',
     base: null,
     target: null,
+    corners: [],
     takeoff: null,
     landing: null,
-    settings: { ...DEFAULT_SETTINGS },
+    landAtTakeoff: true,
+    settings: { ...DEFAULT_SETTINGS, faces: [...ALL_FACES] },
     plan: null,
     error: '',
     notice: '',
@@ -142,65 +164,69 @@ export function resetInspection(state: InspectionState): InspectionState {
   return { ...createInspection(), version: state.version + 1 };
 }
 
-/** The first missing selection, in workflow order. */
-function nextPick(state: Omit<InspectionState, 'stage'>): Pick | null {
-  if (!state.base) return 'base';
-  if (!state.target) return 'roof';
-  if (!state.takeoff) return 'takeoff';
-  if (!state.landing) return 'landing';
-  return null;
-}
+const busy = (state: InspectionState) => state.stage === 'planning';
 
+/** Apply a change to the mission: clears the plan and any error. */
 function invalidate(state: InspectionState, changes: Partial<InspectionState>): InspectionState {
-  const updated = { ...state, ...changes, plan: null, error: '', notice: '' };
-  // An explicit pick wins; null or absent means the next missing selection.
-  const selecting = changes.selecting ?? nextPick(updated);
   return {
-    ...updated,
-    selecting,
-    stage: selecting ? 'marking' : 'ready',
+    ...state,
+    selecting: state.selecting,
+    ...changes,
+    stage: 'editing',
+    plan: null,
+    error: '',
+    notice: '',
     version: state.version + 1,
   };
 }
 
-/** Start re-selecting one point. Re-marking the base also clears the structure. */
-export function editPick(state: InspectionState, pick: Pick): InspectionState {
-  if (state.stage === 'planning') return state;
-  switch (pick) {
-    case 'base':
-      return invalidate(state, { base: null, target: null, selecting: 'base' });
-    case 'roof':
-      return invalidate(state, { selecting: 'roof' });
-    default:
-      return invalidate(state, { [pick]: null, selecting: pick });
-  }
+/** Make `pick` the one active map selection. Nothing changes until a point is chosen. */
+export function beginPick(state: InspectionState, pick: Pick): InspectionState {
+  if (busy(state)) return state;
+  if ((pick === 'roof' && !state.base) || (pick === 'corner' && !state.target)) return state;
+  return { ...state, selecting: pick, corners: [], notice: '' };
+}
+
+export function cancelPick(state: InspectionState): InspectionState {
+  if (state.selecting === null && !state.corners.length && !state.notice) return state;
+  return { ...state, selecting: null, corners: [], notice: '' };
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const finite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
 
 export function selectPoint(state: InspectionState, point: GeoPoint): InspectionState {
-  if (!state.selecting || state.stage === 'planning' || !isGeoPoint(point)) return state;
+  if (!state.selecting || busy(state) || !isGeoPoint(point)) return state;
   const at = { ...point };
   switch (state.selecting) {
-    case 'base':
-      return invalidate(state, { base: at, selecting: state.target ? null : 'roof' });
+    case 'base': {
+      // Moving the ground keeps a marked box's top where it was.
+      const old = state.target;
+      const target = old && {
+        ...old,
+        center: { ...old.center, height: at.height },
+        height: clamp(
+          old.center.height + old.height - at.height,
+          LIMITS.height.min,
+          LIMITS.height.max,
+        ),
+      };
+      return invalidate(state, { base: at, target, selecting: old ? null : 'roof' });
+    }
     case 'roof': {
       const base = state.base;
       if (!base) return state;
       const height = at.height - base.height;
-      if (height < LIMITS.height.min) {
+      if (height < LIMITS.height.min)
         return {
           ...state,
-          notice: 'Click the top of the structure. It must be at least 1 m above the ground point.',
+          notice: 'Tap the top of the structure. It must be at least 1 m above the ground.',
         };
-      }
-      if (height > LIMITS.height.max) {
+      if (height > LIMITS.height.max)
         return {
           ...state,
-          notice:
-            'That point is more than 120 m above the ground point. Click the top of the structure.',
+          notice: 'That point is more than 120 m above the ground. Tap the top of the structure.',
         };
-      }
       const previous = state.target;
       return invalidate(state, {
         target: {
@@ -213,11 +239,56 @@ export function selectPoint(state: InspectionState, point: GeoPoint): Inspection
         selecting: null,
       });
     }
+    case 'corner': {
+      const target = state.target;
+      if (!target) return state;
+      const corners = [...state.corners, at];
+      if (corners.length < 3) return { ...state, corners, notice: '' };
+      const [a, b, c] = corners;
+      const shape = traceFootprint(a, b, c);
+      if (shape.width < LIMITS.size.min || shape.depth < LIMITS.size.min)
+        return {
+          ...state,
+          corners: [],
+          notice: 'Those corners are too close together. Start again from the first corner.',
+        };
+      if (shape.width > LIMITS.size.max || shape.depth > LIMITS.size.max)
+        return {
+          ...state,
+          corners: [],
+          notice: 'Each wall can be at most 150 m long. Start again from the first corner.',
+        };
+      return invalidate(state, {
+        target: {
+          ...target,
+          center: { ...shape.center, height: target.center.height },
+          width: shape.width,
+          depth: shape.depth,
+          rotation: shape.rotation,
+        },
+        corners: [],
+        selecting: null,
+      });
+    }
     case 'takeoff':
-      return invalidate(state, { takeoff: at, selecting: null });
+      return invalidate(state, {
+        takeoff: at,
+        landing: state.landAtTakeoff ? at : state.landing,
+        selecting: state.landAtTakeoff || state.landing ? null : 'landing',
+      });
     case 'landing':
       return invalidate(state, { landing: at, selecting: null });
   }
+}
+
+/** Land where the drone took off, or choose a separate landing point. */
+export function setLandAtTakeoff(state: InspectionState, enabled: boolean): InspectionState {
+  if (busy(state) || enabled === state.landAtTakeoff) return state;
+  return invalidate(state, {
+    landAtTakeoff: enabled,
+    landing: enabled ? state.takeoff : null,
+    selecting: enabled ? null : state.takeoff ? 'landing' : state.selecting,
+  });
 }
 
 /** Adjust the marked box. Values are clamped to the supported ranges. */
@@ -225,82 +296,132 @@ export function updateTarget(
   state: InspectionState,
   patch: Partial<Omit<TargetBox, 'center'>>,
 ): InspectionState {
-  if (!state.target || state.stage === 'planning') return state;
-  const merged = { ...state.target, ...patch };
-  const finite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
+  const old = state.target;
+  if (!old || busy(state)) return state;
+  const merged = { ...old, ...patch };
+  const rotation = finite(merged.rotation, old.rotation);
   const target: TargetBox = {
-    center: state.target.center,
-    width: clamp(finite(merged.width, state.target.width), LIMITS.size.min, LIMITS.size.max),
-    depth: clamp(finite(merged.depth, state.target.depth), LIMITS.size.min, LIMITS.size.max),
-    height: clamp(finite(merged.height, state.target.height), LIMITS.height.min, LIMITS.height.max),
-    rotation: clamp(
-      finite(merged.rotation, state.target.rotation),
-      LIMITS.rotation.min,
-      LIMITS.rotation.max,
-    ),
+    center: old.center,
+    width: clamp(finite(merged.width, old.width), LIMITS.size.min, LIMITS.size.max),
+    depth: clamp(finite(merged.depth, old.depth), LIMITS.size.min, LIMITS.size.max),
+    height: clamp(finite(merged.height, old.height), LIMITS.height.min, LIMITS.height.max),
+    // Wrap rather than clamp, so turning past ±180° keeps going.
+    rotation: ((((rotation + 180) % 360) + 360) % 360) - 180,
   };
-  return invalidate(state, { target, selecting: state.selecting });
+  return invalidate(state, { target });
+}
+
+/** Move the box `east` and `north` metres. */
+export function nudgeTarget(state: InspectionState, east: number, north: number): InspectionState {
+  const old = state.target;
+  if (!old || busy(state) || !Number.isFinite(east) || !Number.isFinite(north)) return state;
+  const moved = fromLocal(old.center, east, north);
+  return invalidate(state, { target: { ...old, center: { ...old.center, ...moved } } });
+}
+
+/** How far the box centre has moved from where its top was tapped, in metres east and north. */
+export function offsetFrom(origin: GeoPoint, point: GeoPoint): [number, number] {
+  return toLocal(origin, point);
 }
 
 export function updateSettings(
   state: InspectionState,
   patch: Partial<InspectionSettings>,
 ): InspectionState {
-  if (state.stage === 'planning') return state;
+  if (busy(state)) return state;
   const merged = { ...state.settings, ...patch };
-  const finite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
+  const bounded = (key: keyof typeof LIMITS & keyof InspectionSettings) =>
+    clamp(
+      finite(merged[key] as number, state.settings[key] as number),
+      LIMITS[key].min,
+      LIMITS[key].max,
+    );
+  const chosen = new Set(merged.faces);
   const settings: InspectionSettings = {
-    standoff: clamp(
-      finite(merged.standoff, state.settings.standoff),
-      LIMITS.standoff.min,
-      LIMITS.standoff.max,
-    ),
-    overlap: clamp(
-      finite(merged.overlap, state.settings.overlap),
-      LIMITS.overlap.min,
-      LIMITS.overlap.max,
-    ),
-    sides: merged.sides,
-    roof: merged.roof,
-    horizontal_fov: clamp(
-      finite(merged.horizontal_fov, state.settings.horizontal_fov),
-      LIMITS.horizontal_fov.min,
-      LIMITS.horizontal_fov.max,
-    ),
+    faces: ALL_FACES.filter((face) => chosen.has(face)),
+    standoff: bounded('standoff'),
+    overlap: bounded('overlap'),
+    horizontal_fov: bounded('horizontal_fov'),
+    aspect: bounded('aspect'),
+    dwell: bounded('dwell'),
+    min_height: bounded('min_height'),
+    image_width: Math.round(bounded('image_width')),
   };
-  return invalidate(state, { settings, selecting: state.selecting });
+  return invalidate(state, { settings });
 }
 
-export function faces(settings: InspectionSettings): Face[] {
-  return [...(settings.sides ? SIDES : []), ...(settings.roof ? (['roof'] as Face[]) : [])];
+export function toggleFace(state: InspectionState, face: Face): InspectionState {
+  const faces = state.settings.faces;
+  return updateSettings(state, {
+    faces: faces.includes(face) ? faces.filter((f) => f !== face) : [...faces, face],
+  });
 }
 
 export function canPlan(state: InspectionState): boolean {
   return (
-    (state.stage === 'ready' || state.stage === 'error') &&
+    (state.stage === 'editing' || state.stage === 'error') &&
     !!state.target &&
     isGeoPoint(state.takeoff) &&
     isGeoPoint(state.landing) &&
-    faces(state.settings).length > 0
+    state.settings.faces.length > 0
   );
 }
 
 /** The planner request for the current selections. */
 export function inspectionRequest(state: InspectionState) {
   if (!state.target || !state.takeoff || !state.landing) return null;
-  const { standoff, overlap, horizontal_fov } = state.settings;
+  const { standoff, overlap, faces, min_height, dwell, horizontal_fov, aspect } = state.settings;
   return {
     takeoff: state.takeoff,
     landing: state.landing,
     target: state.target,
-    settings: { standoff, overlap, faces: faces(state.settings) },
-    camera: { horizontal_fov, aspect: ASPECT },
+    settings: { standoff, overlap, faces, min_height, dwell },
+    camera: { horizontal_fov, aspect },
   };
+}
+
+export interface Estimate {
+  /** Approximate number of photos; the planner may merge or skip a few. */
+  photos: number;
+  /** Image footprint on the surface, metres across and up. */
+  footprint: [number, number];
+  /** Surface detail in millimetres per pixel. */
+  detail: number;
+}
+
+/** A quick preview of the inspection before it is planned. */
+export function estimate(target: TargetBox | null, settings: InspectionSettings): Estimate {
+  const footprint = imageFootprint(settings.standoff, settings.horizontal_fov, settings.aspect);
+  const [across, up] = footprint;
+  let photos = 0;
+  if (target) {
+    const spans: Record<Face, [number, number]> = {
+      front: [target.width, target.height],
+      back: [target.width, target.height],
+      right: [target.depth, target.height],
+      left: [target.depth, target.height],
+      roof: [target.width, target.depth],
+    };
+    for (const face of settings.faces) {
+      const [length, height] = spans[face];
+      photos +=
+        stationCount(length, across, settings.overlap) * stationCount(height, up, settings.overlap);
+    }
+  }
+  return { photos, footprint, detail: (across / settings.image_width) * 1000 };
 }
 
 export function beginPlanning(state: InspectionState): InspectionState {
   if (!canPlan(state)) return state;
-  return { ...state, stage: 'planning', version: state.version + 1, error: '', notice: '' };
+  return {
+    ...state,
+    stage: 'planning',
+    selecting: null,
+    corners: [],
+    version: state.version + 1,
+    error: '',
+    notice: '',
+  };
 }
 
 export function acceptPlan(
@@ -328,28 +449,28 @@ export function failPlanning(
   return { ...state, stage: 'error', error: message };
 }
 
-export function hint(state: InspectionState): string {
+const CORNER_PROMPTS = [
+  'Tap one corner of the structure.',
+  'Tap the next corner along the same wall.',
+  'Tap any point on the opposite wall.',
+];
+
+/** What a map tap does right now, or an explanation of the last rejected tap. */
+export function instruction(state: InspectionState): string {
   if (state.notice) return state.notice;
-  switch (state.stage) {
-    case 'marking':
-      switch (state.selecting) {
-        case 'base':
-          return 'Click the ground beside the structure to set its base height.';
-        case 'roof':
-          return 'Click the top of the structure to set its centre and height.';
-        case 'takeoff':
-          return 'Click the map to place takeoff.';
-        default:
-          return 'Click the map to place landing.';
-      }
-    case 'ready':
-      return 'Match the box to the structure, then choose Plan inspection.';
-    case 'planning':
-      return 'Planning the inspection…';
-    case 'planned':
-      return 'Inspection planned. Press play to fly it.';
-    case 'error':
-      return state.error;
+  switch (state.selecting) {
+    case 'base':
+      return 'Tap the ground right next to the structure.';
+    case 'roof':
+      return 'Tap the highest point of the structure.';
+    case 'corner':
+      return CORNER_PROMPTS[state.corners.length] ?? CORNER_PROMPTS[0];
+    case 'takeoff':
+      return 'Tap where the drone takes off.';
+    case 'landing':
+      return 'Tap where the drone lands.';
+    default:
+      return '';
   }
 }
 
@@ -378,7 +499,7 @@ function isVec3(value: unknown): value is Vec3 {
   return Array.isArray(value) && value.length === 3 && value.every(isFiniteNumber);
 }
 
-const FACES = new Set<unknown>([...SIDES, 'roof']);
+const FACES = new Set<unknown>(ALL_FACES);
 
 function isPoseSample(value: unknown): value is PoseSample {
   return (
@@ -459,4 +580,53 @@ export function isInspectionPlan(value: unknown): value is InspectionPlan {
     Array.isArray(coverage.faces) &&
     coverage.faces.every(isFaceCoverage)
   );
+}
+
+/** The control centre's steps, in order. */
+export const STEPS = [
+  { id: 'ground', title: 'Ground', heading: 'Find the structure' },
+  { id: 'top', title: 'Height', heading: 'Mark the top' },
+  { id: 'shape', title: 'Shape', heading: 'Fit the footprint' },
+  { id: 'surfaces', title: 'Surfaces', heading: 'Choose the surfaces' },
+  { id: 'camera', title: 'Camera', heading: 'Camera and detail' },
+  { id: 'flight', title: 'Flight', heading: 'Takeoff and landing' },
+  { id: 'review', title: 'Review', heading: 'Review and plan' },
+] as const;
+export type StepId = (typeof STEPS)[number]['id'];
+
+/** Whether a step has what the following steps need. */
+export function isStepDone(state: InspectionState, step: StepId): boolean {
+  switch (step) {
+    case 'ground':
+      return !!state.base;
+    case 'top':
+    case 'shape':
+    case 'camera':
+      return !!state.target;
+    case 'surfaces':
+      return !!state.target && state.settings.faces.length > 0;
+    case 'flight':
+      return !!state.takeoff && !!state.landing;
+    case 'review':
+      return !!state.plan;
+  }
+}
+
+/** A step can be opened once every earlier step is done. */
+export function canOpenStep(state: InspectionState, index: number): boolean {
+  return STEPS.slice(0, Math.max(0, index)).every((step) => isStepDone(state, step.id));
+}
+
+/** The map selection a step starts with, if it still needs one. */
+export function pickForStep(state: InspectionState, step: StepId): Pick | null {
+  switch (step) {
+    case 'ground':
+      return state.base ? null : 'base';
+    case 'top':
+      return state.target ? null : 'roof';
+    case 'flight':
+      return !state.takeoff ? 'takeoff' : !state.landing ? 'landing' : null;
+    default:
+      return null;
+  }
 }

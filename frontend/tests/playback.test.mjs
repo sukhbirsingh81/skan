@@ -15,8 +15,18 @@ async function load(entry) {
   );
 }
 const { poseAt, lastCapture, isCapturing, clock } = await load('src/playback.ts');
-const { boxCorners, cameraAxes, cellCorners, cesiumHeading, coverageLevel, frustumCorners } =
-  await load('src/geo.ts');
+const {
+  boxCorners,
+  cameraAxes,
+  cellCorners,
+  cesiumHeading,
+  coverageLevel,
+  fromLocal,
+  frustumCorners,
+  stationCount,
+  toLocal,
+  traceFootprint,
+} = await load('src/geo.ts');
 
 const near = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) <= tolerance, `${a} ≉ ${b}`);
 
@@ -110,4 +120,22 @@ test('box corners rotate counter-clockwise and coverage cells sit just off the f
     ],
   );
   assert.deepEqual([0, 1, 4].map(coverageLevel), ['missed', 'single', 'multiple']);
+});
+
+test('tangent-plane offsets round-trip and traced footprints work on either side', () => {
+  const origin = { longitude: 11.5, latitude: 48.1 };
+  const moved = fromLocal(origin, 40, -25);
+  const [east, north] = toLocal(origin, moved);
+  near(east, 40, 1e-9);
+  near(north, -25, 1e-9);
+  // A wall running north, with the opposite wall 12 m to its right (east).
+  const shape = traceFootprint(origin, fromLocal(origin, 0, 20), fromLocal(origin, 12, 3));
+  near(shape.width, 20, 1e-6);
+  near(shape.depth, 12, 1e-6);
+  near(shape.rotation, 90, 1e-9);
+  const [ce, cn] = toLocal(origin, shape.center);
+  near(ce, 6, 1e-6);
+  near(cn, 10, 1e-6);
+  assert.equal(stationCount(8, 10, 0.5), 1);
+  assert.equal(stationCount(18, 10, 0.5), 3);
 });

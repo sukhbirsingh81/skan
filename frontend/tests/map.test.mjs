@@ -62,6 +62,9 @@ function fixture() {
     primitives: new Set(),
     views: [],
     destroyed: 0,
+    queries: [],
+    places: [],
+    flights: [],
   };
   const scene = {
     postRender: event(),
@@ -77,6 +80,9 @@ function fixture() {
     },
     screenSpaceCameraController: { enableInputs: true },
     requestRender() {},
+    async sampleHeightMostDetailed(points) {
+      return points.map((point) => ({ ...point, height: 512 }));
+    },
     pickPositionSupported: true,
     pick(pixel, width, height) {
       assert.deepEqual([width, height], [1, 1]);
@@ -94,7 +100,10 @@ function fixture() {
         this.camera = {
           lookAt() {},
           lookAtTransform() {},
-          flyToBoundingSphere() {},
+          heading: 0.3,
+          flyToBoundingSphere(sphere, options) {
+            calls.flights.push({ sphere, options });
+          },
           frustum: {},
           setView(view) {
             calls.views.push({ ...view, fov: this.frustum.fov });
@@ -133,7 +142,10 @@ function fixture() {
       toDegrees: (angle) => (angle * 180) / Math.PI,
       toRadians: (angle) => (angle * Math.PI) / 180,
     },
-    Cartographic: { fromCartesian: ({ x, y, z }) => ({ longitude: x, latitude: y, height: z }) },
+    Cartographic: {
+      fromCartesian: ({ x, y, z }) => ({ longitude: x, latitude: y, height: z }),
+      toCartesian: ({ longitude, latitude, height }) => ({ x: longitude, y: latitude, z: height }),
+    },
     Cartesian3: Vector,
     Cartesian2: Vector,
     HeadingPitchRange: Vector,
@@ -149,7 +161,43 @@ function fixture() {
         };
       },
     },
-    BoundingSphere: { fromPoints: (positions) => ({ positions }) },
+    BoundingSphere: class {
+      constructor(center, radius) {
+        Object.assign(this, { center, radius });
+      }
+      static fromPoints(positions) {
+        return { positions };
+      }
+    },
+    Rectangle: class {
+      constructor(west, south, east, north) {
+        Object.assign(this, { west, south, east, north });
+        this.width = east - west;
+        this.height = north - south;
+      }
+      static center(r) {
+        return { longitude: (r.west + r.east) / 2, latitude: (r.south + r.north) / 2, height: 0 };
+      }
+    },
+    GoogleGeocoderService: class {
+      constructor(options) {
+        calls.geocoder = { kind: 'google', options };
+      }
+      async geocode(query) {
+        calls.queries.push(query);
+        return calls.places;
+      }
+    },
+    IonGeocoderService: class {
+      constructor(options) {
+        calls.geocoder = { kind: 'ion', options };
+      }
+      async geocode(query) {
+        calls.queries.push(query);
+        return calls.places;
+      }
+    },
+    IonGeocodeProviderType: { GOOGLE: 'GOOGLE' },
     ArcType: { NONE: 0 },
     PolylineOutlineMaterialProperty: class {},
     PolygonHierarchy: class {
@@ -296,8 +344,19 @@ test('ion inspection layers use plan ENU coordinates and refresh with the plan',
   assert.equal('key' in calls.tileOptions[0], false);
   const origin = { longitude: -70, latitude: -21, height: 35 };
   const plan = inspectionPlan(origin);
-  map.setMarkers({ base: initial, takeoff: initial, landing: null });
+  const pins = [
+    { id: 'ground', kind: 'ground', point: initial, label: 'Ground' },
+    { id: 'takeoff', kind: 'takeoff', point: initial, label: 'Takeoff' },
+  ];
+  map.setMarkers(pins);
   assert.equal(calls.entities.size, 2);
+  const [ground] = calls.entities;
+  map.setMarkers([...pins]);
+  assert.ok(calls.entities.has(ground), 'unchanged pins are not redrawn');
+  map.setMarkers([pins[0], { ...pins[1], label: 'Takeoff and landing' }]);
+  assert.ok(calls.entities.has(ground));
+  assert.equal(calls.entities.size, 2);
+  assert.equal([...calls.entities][1].label.text, 'Takeoff and landing');
   map.setPlan(plan);
   const path = [...calls.entities].find((entity) => entity.polyline?.width === 3);
   assert.equal(path.polyline.arcType, sdk.ArcType.NONE);
@@ -312,7 +371,7 @@ test('ion inspection layers use plan ENU coordinates and refresh with the plan',
   assert.deepEqual(Array.from(first.indices), [0, 1, 2, 0, 2, 3]);
   assert.equal(first.attributes.position.values.length, 12);
   map.setPose({ ...plan.reference[1], position: [5, 5, 5] });
-  const drone = [...calls.entities].find((entity) => entity.point?.pixelSize === 14);
+  const drone = [...calls.entities].find((entity) => entity.point?.pixelSize === 16);
   assert.deepEqual(drone.position, { origin, offset: new Vector(5, 5, 5) });
   const frustum = [...calls.entities].find((entity) => entity.polyline?.width === 2);
   assert.equal(frustum.polyline.positions.length, 10);
@@ -322,23 +381,52 @@ test('ion inspection layers use plan ENU coordinates and refresh with the plan',
   map.setPlan({ ...plan, origin: initial });
   assert.equal(calls.entities.has(path), false);
   assert.equal(calls.primitives.has(coverage), false);
-  map.setMarkers({ base: null, takeoff: null, landing: null });
+  map.setMarkers([]);
   map.setPlan(null);
   assert.equal(calls.entities.size, 0);
   assert.equal(calls.primitives.size, 0);
   map.destroy();
 });
 
-test('the marked box is an extruded polygon from the base to the top', async () => {
+test('the marked box is an extruded polygon with its chosen faces highlighted', async () => {
   const { sdk, calls, callbacks } = fixture();
   const map = await createMissionMap({}, config, callbacks, { cesium: sdk });
   const target = { center: initial, width: 20, depth: 10, height: 15, rotation: 0 };
-  map.setTarget(target);
-  const [box] = calls.entities;
-  assert.equal(box.polygon.height, initial.height);
-  assert.equal(box.polygon.extrudedHeight, initial.height + 15);
+  map.setTarget(target, ['right', 'roof']);
+  const [box, edges, rightWall, rightLabel, roofFill, roofLabel] = calls.entities;
+  assert.equal(calls.entities.size, 6);
+  assert.equal(edges.polyline.positions.length, 16, 'one path over all twelve edges');
+  map.setPlan(inspectionPlan(initial));
+  assert.equal(rightWall.show, false, 'highlights give way to coverage');
+  map.setPlan(null);
+  assert.equal(rightWall.show, true);
+  map.frame(target);
+  const [framed] = calls.flights.slice(-1);
+  assert.deepEqual(framed.sphere.center.offset, new Vector(0, 0, 7.5));
+  assert.equal(framed.options.offset.x, 0.3, 'keeps the current heading');
   assert.deepEqual(
-    box.polygon.hierarchy.positions.map(({ offset }) => [offset.x, offset.y, offset.z]),
+    rightWall.wall.positions.map(({ offset }) => [offset.x, offset.y]),
+    [
+      [10, -5],
+      [10, 5],
+    ],
+  );
+  assert.deepEqual(rightWall.wall.maximumHeights, [initial.height + 15, initial.height + 15]);
+  assert.equal(rightLabel.label.text, 'Right');
+  assert.deepEqual(
+    [rightLabel.position.offset.x, rightLabel.position.offset.y, rightLabel.position.offset.z],
+    [10, 0, 7.5],
+  );
+  assert.equal(roofFill.polygon.height, initial.height + 15);
+  assert.equal(roofLabel.label.text, 'Roof');
+  map.setTarget(target, []);
+  assert.equal(calls.entities.size, 2);
+  const [plain] = calls.entities;
+  assert.notEqual(plain, box, 'a change of faces redraws the box');
+  assert.equal(plain.polygon.height, initial.height);
+  assert.equal(plain.polygon.extrudedHeight, initial.height + 15);
+  assert.deepEqual(
+    plain.polygon.hierarchy.positions.map(({ offset }) => [offset.x, offset.y, offset.z]),
     [
       [-10, -5, 0],
       [10, -5, 0],
@@ -346,8 +434,8 @@ test('the marked box is an extruded polygon from the base to the top', async () 
       [-10, 5, 0],
     ],
   );
-  map.setTarget({ ...target });
-  assert.ok(calls.entities.has(box), 'an unchanged box is not redrawn');
+  map.setTarget({ ...target }, []);
+  assert.ok(calls.entities.has(plain), 'an unchanged box is not redrawn');
   map.setTarget(null);
   assert.equal(calls.entities.size, 0);
   map.destroy();
@@ -462,4 +550,30 @@ test('a missing first frame or initial child tile failure disables selection', a
     map.destroy();
     assert.equal(calls.destroyed, 1);
   }
+});
+
+test('search uses the Google geocoder and flies over the surface it finds', async () => {
+  const { sdk, calls, callbacks } = fixture();
+  const map = await createMissionMap({}, config, callbacks, { cesium: sdk });
+  assert.equal(calls.geocoder.kind, 'google');
+  assert.equal(calls.geocoder.options.key, 'test-key');
+  assert.equal(await map.search('   '), null);
+  assert.deepEqual(calls.queries, []);
+  assert.equal(await map.search('Nowhere'), null);
+  calls.places = [
+    { displayName: 'Town hall', destination: new sdk.Rectangle(0.2, 0.8, 0.2001, 0.8001) },
+  ];
+  assert.equal(await map.search(' Town hall '), 'Town hall');
+  assert.deepEqual(calls.queries, ['Nowhere', 'Town hall']);
+  const [flight] = calls.flights.slice(-1);
+  assert.deepEqual(flight.sphere.center, { x: 0.20005, y: 0.80005, z: 512 });
+  assert.ok(Math.abs(flight.options.offset.z - 637.8137) < 1e-3, 'the range follows the span');
+  map.destroy();
+
+  const ion = fixture();
+  await createMissionMap({}, { ...config, provider: 'cesium-ion', ion_token: 't' }, ion.callbacks, {
+    cesium: ion.sdk,
+  });
+  assert.equal(ion.calls.geocoder.kind, 'ion');
+  assert.equal(ion.calls.geocoder.options.geocodeProviderType, 'GOOGLE');
 });

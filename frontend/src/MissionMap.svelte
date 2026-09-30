@@ -1,29 +1,55 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { InspectionState, GeoPoint, PoseSample } from './inspection';
+  import type { Face, GeoPoint, InspectionPlan, PoseSample, TargetBox } from './inspection';
   import { createMissionMap } from './cesium';
-  import type { MapConfig, MissionMapController } from './cesium';
+  import type { MapConfig, Marker, MissionMapController } from './cesium';
 
-  export let config: MapConfig;
-  export let state: InspectionState;
-  export let pose: PoseSample | null;
-  export let onSelect: (point: GeoPoint) => void;
-  export let onReady: () => void;
-  export let onError: (message: string) => void;
-  export let onMiss: () => void;
+  let {
+    config,
+    markers,
+    target,
+    faces,
+    plan,
+    pose,
+    picking,
+    onSelect,
+    onReady,
+    onError,
+    onMiss,
+    onController,
+  }: {
+    config: MapConfig;
+    markers: Marker[];
+    target: TargetBox | null;
+    faces: Face[];
+    plan: InspectionPlan | null;
+    pose: PoseSample | null;
+    picking: boolean;
+    onSelect: (point: GeoPoint) => void;
+    onReady: () => void;
+    onError: (message: string) => void;
+    onMiss: () => void;
+    onController?: (controller: MissionMapController | null) => void;
+  } = $props();
   let element: HTMLDivElement;
-  let controller: MissionMapController | null = null;
+  let controller = $state<MissionMapController | null>(null);
 
   onMount(() => {
     const abort = new AbortController();
     createMissionMap(
       element,
       config,
-      { onSelect, onReady, onError, onMiss },
+      {
+        onSelect: (point) => onSelect(point),
+        onReady: () => onReady(),
+        onError: (message) => onError(message),
+        onMiss: () => onMiss(),
+      },
       { signal: abort.signal },
     )
       .then((created) => {
         controller = created;
+        onController?.(created);
       })
       .catch((error) => {
         if (!abort.signal.aborted)
@@ -31,20 +57,32 @@
       });
     return () => {
       abort.abort();
+      onController?.(null);
       controller?.destroy();
     };
   });
-  $: if (controller)
-    controller.setMarkers({ base: state.base, takeoff: state.takeoff, landing: state.landing });
-  $: if (controller) controller.setTarget(state.target);
-  $: if (controller) controller.setPlan(state.plan);
-  $: if (controller) controller.setPose(pose);
-  $: if (controller) controller.setPicking(state.selecting !== null && state.stage !== 'planning');
+  $effect(() => controller?.setMarkers(markers));
+  $effect(() => controller?.setTarget(target, faces));
+  $effect(() => controller?.setPlan(plan));
+  $effect(() => controller?.setPose(pose));
+  $effect(() => controller?.setPicking(picking));
 </script>
 
 <div
   class="mission-map"
+  class:picking
   bind:this={element}
   role="region"
-  aria-label="Google photorealistic 3D map. Click visible surfaces to mark the structure and the flight endpoints."
+  aria-label="Photorealistic 3D map. Tap visible surfaces to mark the structure and the flight endpoints."
 ></div>
+
+<style>
+  .mission-map {
+    position: absolute;
+    inset: 0;
+    background: #c9d3de;
+  }
+  .picking :global(canvas) {
+    cursor: crosshair;
+  }
+</style>

@@ -108,3 +108,75 @@ export type CoverageLevel = 'missed' | 'single' | 'multiple';
 export function coverageLevel(views: number): CoverageLevel {
   return views === 0 ? 'missed' : views === 1 ? 'single' : 'multiple';
 }
+
+/** WGS84 equatorial radius. A local tangent plane is accurate to well under 1% at site scale. */
+const EARTH_RADIUS = 6_378_137;
+
+export interface LatLon {
+  longitude: number;
+  latitude: number;
+}
+
+/** East and north metres of `point` from `origin` on the local tangent plane. */
+export function toLocal(origin: LatLon, point: LatLon): [number, number] {
+  const k = (Math.PI / 180) * EARTH_RADIUS;
+  return [
+    (point.longitude - origin.longitude) * k * Math.cos(radians(origin.latitude)),
+    (point.latitude - origin.latitude) * k,
+  ];
+}
+
+/** The point `east` and `north` metres from `origin`; the inverse of `toLocal`. */
+export function fromLocal(origin: LatLon, east: number, north: number): LatLon {
+  const k = (Math.PI / 180) * EARTH_RADIUS;
+  return {
+    longitude: origin.longitude + east / (k * Math.cos(radians(origin.latitude))),
+    latitude: origin.latitude + north / k,
+  };
+}
+
+export interface Footprint {
+  center: LatLon;
+  width: number;
+  depth: number;
+  /** Degrees counter-clockwise from east to the width axis. */
+  rotation: number;
+}
+
+/**
+ * A rectangle traced from three map points: two ends of one wall, then any point
+ * on the opposite wall. Heights are ignored.
+ */
+export function traceFootprint(a: LatLon, b: LatLon, c: LatLon): Footprint {
+  const [bx, by] = toLocal(a, b);
+  const [cx, cy] = toLocal(a, c);
+  const width = Math.hypot(bx, by);
+  const ux = width > 0 ? bx / width : 1,
+    uy = width > 0 ? by / width : 0;
+  // Signed distance of the third point from the first wall, along its left normal.
+  const offset = -uy * cx + ux * cy;
+  const east = (ux * width) / 2 - (uy * offset) / 2;
+  const north = (uy * width) / 2 + (ux * offset) / 2;
+  return {
+    center: fromLocal(a, east, north),
+    width,
+    depth: Math.abs(offset),
+    rotation: (Math.atan2(uy, ux) * 180) / Math.PI,
+  };
+}
+
+/** Image footprint at `distance`, in metres across and up the image. */
+export function imageFootprint(
+  distance: number,
+  horizontalFov: number,
+  aspect: number,
+): [number, number] {
+  const across = 2 * distance * Math.tan(radians(horizontalFov) / 2);
+  return [across, across / aspect];
+}
+
+/** Evenly spaced images needed to span `length` with the given overlap, as the planner places them. */
+export function stationCount(length: number, footprint: number, overlap: number): number {
+  if (length <= footprint) return 1;
+  return Math.ceil((length - footprint) / (footprint * (1 - overlap))) + 1;
+}
