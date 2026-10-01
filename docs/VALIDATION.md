@@ -38,11 +38,12 @@ The example and preset outcomes in [Scenarios](SCENARIOS.md) come from the plann
 
 ## Operator frontend
 
-The frontend suite has 21 checks:
+The frontend suite has 29 checks:
 
-- **Inspection state machine (6):** marking the base and the top, including rejected picks; box and setting edits with clamping; plan invalidation; the planner request; stale and malformed replies; plan validation.
-- **Playback and geometry (5):** Hermite interpolation against the exact quintic, within 0.2 mm at 0.25 s spacing; heading wrap; capture timing; camera axes, the Cesium heading conversion and the frustum; box corners and coverage cells.
-- **Cesium adapter (10), against a fake SDK:** surface picking gates, credentials and credits, loading failures and cleanup; the extruded target box, route, viewpoints, coverage primitive, drone and frustum in plan ENU coordinates; the camera view's pose, lens and sanitized errors.
+- **Inspection state machine (10):** marking the ground and the top, including rejected taps; one active selection at a time; takeoff doubling as landing; re-marking the ground; tracing three corners, including rejected traces; box and setting edits with clamping, rotation wrap-around and nudging; the planner request with ordered faces; the photo and detail estimate; stale and malformed replies; the step order and the selection each step starts.
+- **Playback and geometry (6):** Hermite interpolation against the exact quintic, within 0.2 mm at 0.25 s spacing; heading wrap; capture timing; camera axes, the Cesium heading conversion and the frustum; box corners and coverage cells; tangent-plane offsets, traced footprints and station counts.
+- **Cesium adapter (11), against a fake SDK:** surface picking gates, credentials and credits, loading failures and cleanup; labelled markers; the target box with its edges, highlighted and labelled faces and camera framing; the route, viewpoints, coverage primitive, drone and frustum in plan ENU coordinates; place search through the Google geocoder; the camera view's pose, lens and sanitized errors.
+- **Mock session (2):** only a name and email are kept, never the password; names and initials.
 
 The Rust mission and inspection tests cover:
 
@@ -56,10 +57,12 @@ The Rust mission and inspection tests cover:
 
 The planner tests sample every inspection flight every 0.05 s. They check clearance, speed, acceleration, heading rate and pitch rate. They also check that each capture is at rest at its viewpoint pose.
 
-The 32 Python tests check three things:
+The 43 Python tests check three things:
 
 - **The compiled bindings:** they match the Rust contract.
-- **Both FastAPI services:** each is exercised directly, and the BFF is also tested forwarding to an in-process planner. The tests cover mission and inspection planning, loopback Host enforcement, body limits, 415 and 405 responses, an unavailable planner and an unreachable planner.
+- **Both FastAPI services:** each is exercised directly, and the BFF is also tested forwarding to an in-process planner. The tests cover mission and inspection planning, loopback Host enforcement, body limits, bundled font and image assets, 415 and 405 responses, an unavailable planner and an unreachable planner.
 - **Local settings and map configuration.**
 
 **Live check (2026-11-23).** Both services were started over loopback, and the built UI was driven in headless Chrome 157 with software WebGL, using the configured Cesium ion token over Munich's Google Photorealistic 3D Tiles. The flow ran end to end: marking a 25 m structure, placing takeoff and landing, and planning. The result was 18 viewpoints, a 7:16 flight, 437 m and 100% coverage. The scene showed the box with coverage colours, the route, the viewpoints and the drone. Playback and seeking worked, and the camera pane rendered the photorealistic facade from the drone pose. Under software rendering the camera view needs several seconds to refine its tiles. This was not a visual review in a GPU browser, and the free-space demonstration checks only the marked box, so viewpoints may sit inside neighbouring buildings unless a site model is configured.
+
+**Live check of the revamped UI (2026-11-23).** The same setup drove the new interface: the mock sign-in, place search ("Frauenkirche, Munich" resolved to Frauenplatz 1), the ground and top taps with automatic step changes and camera framing, corner tracing (including a rejected trace that was too small), the surface, camera and flight steps, and planning, which gave 10 photos, a 3:03 flight, 186 m and 100% coverage on the searched structure. Playback, the picture-in-picture camera and minimising the control centre worked.

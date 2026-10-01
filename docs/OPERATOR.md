@@ -1,22 +1,37 @@
 # Operator inspection workflow
 
-The operator screen plans a camera inspection of one structure in four steps:
+## Signing in
 
-1. **Mark the structure.** Click the ground beside it, which sets the base height. Then click its top, which sets the centre and the height. A translucent box appears. Adjust its width, depth, height and rotation until it matches the building on the map. The box is both the inspection target and a collision obstacle.
-2. **Choose the inspection.** Select the sides and/or the roof. Set the stand-off distance, the image overlap and the camera lens.
-3. **Takeoff and landing.** Click the map for each.
-4. **Plan inspection.** The summary shows the number of viewpoints, the flight time, the distance and the coverage of each face.
+The app opens on a sign-in screen. In this prototype sign-in is a mock: any email address and password are accepted, nothing is sent to a server and the password is not stored. The session lasts for the browser tab. The initials button at the top right shows who is signed in and has **Sign out**.
 
-After planning, the scene shows:
+## Planning an inspection
+
+The 3D map fills the screen. Everything else floats over it: the logo at the top left, an instruction at the top centre while the map is waiting for a tap, the account button at the top right and the **control centre** at the bottom right. The chevron minimises the control centre to a small pill; tap the pill to bring it back.
+
+The control centre walks through seven steps, one at a time. Only one map selection is active at a time, and the instruction at the top says what the next tap does. The bar under the title shows progress; tap a segment to go back to an earlier step.
+
+1. **Find the structure.** Search for an address or place, or move the map by hand. Then tap the ground right next to the structure. This sets the base height.
+2. **Mark the top.** Tap the highest point of the structure. This sets its height, and the map flies in close.
+3. **Fit the footprint.** Either trace it or adjust it.
+   - **Trace corners:** tap the two corners at the ends of one wall, then any point on the opposite wall. The box takes that width, depth and rotation.
+   - **Adjust:** set the width, depth, height and rotation with the − and + steppers or by typing. The arrows move the box 1 m north, west, south or east.
+
+   The box, with yellow edges, is both the inspection target and a collision obstacle.
+4. **Choose the surfaces.** Tap the walls and roof on the unfolded box. The chosen surfaces are highlighted and labelled on the map, so **Front**, **Right**, **Back**, **Left** and **Roof** always match what you see. **Lowest photo height** keeps the drone that far above the ground.
+5. **Camera and detail.** Choose the lens (wide, standard or tele), the distance from the surface and the image overlap (light, standard or dense). A live estimate shows the detail in millimetres per pixel, the area each photo covers and about how many photos the inspection needs. **More camera settings** has the exact field of view and overlap, the image width used for the detail estimate, the pause at each photo and the photo shape (4:3, 3:2 or 16:9).
+6. **Takeoff and landing.** Tap where the drone takes off. By default it lands there too; turn off **Land where it took off** to tap a separate landing point. Both must be within 300 m of the structure.
+7. **Review and plan.** Check the summary. **Edit** returns to that step. Then press **Plan inspection**.
+
+The result shows the number of photos, the flight time, the distance and the coverage, overall and for each surface. The map shows:
 
 - the route
-- the viewpoints, as purple points
-- the coverage on each face: green where two or more images see a cell, amber where one does and red where none does
+- the photo positions, as purple points
+- the coverage on each surface: green where two or more photos see a part, orange where one does and red where none does
 - the drone with its camera frustum
 
-The right-hand pane shows the simulated camera view. **Play** flies the planned reference at 1×, 2×, 5× or 10×, and the scrubber jumps to any time. A yellow border marks each capture hold.
+The **Drone camera** window at the top left shows the simulated view from the drone; its corner button makes it larger. The playback bar at the bottom left plays the flight, and the speed button cycles through 1×, 2×, 5× and 10×. An orange border marks each photo.
 
-**Change** re-selects one point. Re-marking the ground clears the box. Every edit clears the plan, and replies to superseded requests are ignored. **Start over** clears everything. A click on the top that is less than 1 m or more than 120 m above the ground point is rejected with an explanation.
+**Adjust** returns to the surfaces step and **New inspection** clears everything. Every edit clears the plan, and replies to superseded requests are ignored. Marking the ground again keeps the box's top where it was. A tap on the top that is less than 1 m or more than 120 m above the ground is rejected with an explanation, as are traced corners that are closer than 1 m or more than 150 m apart.
 
 The simulated drone follows the planned pose exactly, with no tracking error. The camera view renders the same map tiles from the drone pose. It is not a sensor model.
 
@@ -44,7 +59,7 @@ For direct Google access, configure `DRONE_GOOGLE_MAPS_API_KEY` instead. If both
 
 Google restricts direct Photorealistic 3D Tiles access for covered new or materially modified projects with EEA billing addresses. Changing the city displayed does not change project eligibility. Confirm Google or Cesium account eligibility before relying on either service. [Google EEA availability](https://developers.google.com/maps/comms/eea/map-tiles)
 
-The initial camera opens at Munich. The administrator can set `DRONE_MAP_LONGITUDE`, `DRONE_MAP_LATITUDE` and `DRONE_MAP_HEIGHT` (WGS84 degrees and ellipsoid metres) for another initial site. Operators navigate directly in the 3D map; no location/API configuration is exposed in their panel.
+The initial camera opens at Munich. The administrator can set `DRONE_MAP_LONGITUDE`, `DRONE_MAP_LATITUDE` and `DRONE_MAP_HEIGHT` (WGS84 degrees and ellipsoid metres) for another initial site. Operators search for places with Google's geocoder, as the photorealistic tiles require, or navigate directly in the 3D map; no API configuration is exposed to them.
 
 ## Administrator: planning geometry
 

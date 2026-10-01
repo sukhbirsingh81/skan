@@ -39,14 +39,17 @@ The advanced example routes around a building under altitude-dependent wind and 
 
 ## Operator interface
 
-The interface uses Google Photorealistic 3D Tiles in Cesium for camera inspections:
+After a mock sign-in, the Google Photorealistic 3D map in Cesium fills the screen. A control centre at the bottom right walks through the inspection one step at a time:
 
-1. Mark a structure by clicking the ground beside it and its top. Then adjust the box to match it.
-2. Choose the faces, stand-off distance, overlap and lens.
-3. Click takeoff and landing.
-4. Press **Plan inspection**, then play the flight.
+1. Find the structure, by searching or moving the map, and tap the ground beside it.
+2. Tap its top.
+3. Fit the footprint, by tracing three corners or adjusting the box.
+4. Choose the surfaces on an unfolded box.
+5. Choose the lens, the distance and the overlap, with a live estimate of the detail and the number of photos.
+6. Tap takeoff, and landing if it differs.
+7. Review and plan, then play the flight.
 
-The 3D scene shows the route, the viewpoints, the per-face coverage and the drone. A second pane shows the simulated view from the drone camera. The planner places viewpoints from the camera footprint, orders them around the structure, connects them with collision-checked legs and times position, heading and gimbal pitch together. See [Inspection planning](docs/INSPECTION.md).
+The map shows the route, the photo positions, the per-surface coverage and the drone. A picture-in-picture window shows the simulated view from the drone camera. The planner places viewpoints from the camera footprint, orders them around the structure, connects them with collision-checked legs and times position, heading and gimbal pitch together. See [Inspection planning](docs/INSPECTION.md).
 
 An administrator configures an eligible Cesium ion token or Google Map Tiles API key, plus independently supplied site geometry. An explicit free-space demonstration is available when building data is not configured and is labeled accordingly. The photorealistic map is not silently treated as a collision model. See the [map setup and operator guide](docs/OPERATOR.md).
 
@@ -92,7 +95,7 @@ The planner guarantees clearance for the reference centerline against the stated
 | `drone-app` | Validated scenarios, JSON export and geographic missions |
 | `crates/py` | The `drone-traj-core` Python package: PyO3 bindings built into the `drone_traj_core` extension |
 | `python/drone_traj` | The `drone-traj` Python package: FastAPI planner service, BFF, the `drone-traj` command, settings and map configuration |
-| `frontend` | Simple operator steps, photorealistic map picking and route display |
+| `frontend` | Svelte 5 operator UI: mock sign-in, full-screen photorealistic map and a step-by-step control centre |
 
 [Architecture decisions](CONTEXT.md) · [Methods, equations and primary references](docs/METHODS.md) · [Validation scope](docs/VALIDATION.md)
 
