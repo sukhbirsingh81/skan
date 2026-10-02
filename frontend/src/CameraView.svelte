@@ -150,9 +150,9 @@
   }
   .hud {
     position: absolute;
+    top: 8px;
     left: 8px;
     right: 8px;
-    bottom: 8px;
     display: flex;
     justify-content: space-between;
     gap: 6px;
