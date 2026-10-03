@@ -8,24 +8,27 @@ The project currently concentrates on 4D planning. Tracking (point-mass and tube
 
 Settings such as the map credential and the site model go in an ignored project-root `.env`; copy `.env.example`. See the [operator guide](docs/OPERATOR.md).
 
-From a checkout, with [uv](https://docs.astral.sh/uv/), Rust/Cargo 1.100.0 or later and Node 22+:
+From a checkout, with [uv](https://docs.astral.sh/uv/), Rust/Cargo 1.100.0 or later and Node 22+, everything goes through four scripts:
 
 ```sh
-npm --prefix frontend ci && npm --prefix frontend run build   # builds the UI into the package
-uv run drone-traj serve                                       # open http://127.0.0.1:8080
+scripts/setup.sh                  # once: frontend and Python dependencies, and the Rust core
+scripts/run.sh                    # open http://127.0.0.1:8080; Ctrl+C stops it
+scripts/test.sh                   # all checks
+scripts/build.sh                  # the UI and the Rust core
 ```
 
-The first `uv run` compiles the Rust core. After that, uv rebuilds it only when Rust sources change. What each kind of work needs:
+| Script | What it does |
+| --- | --- |
+| `setup.sh` | `npm ci` for the frontend and `uv sync`, which compiles the Rust core |
+| `run.sh [serve options]` | Rebuilds the UI if its sources changed, then starts both services. uv rebuilds the Rust core when Rust sources change. Options such as `--port 9000` go to `drone-traj serve`. |
+| `test.sh [rust] [frontend] [python]` | Formatting, lints, type checks, tests and builds for the chosen groups (default all). Stops at the first failure. |
+| `build.sh [ui] [core] [wheels]` | Builds the UI, the Rust core or both wheels into `dist/` (default `ui core`) |
 
-| You are… | You need | Run |
-| --- | --- | --- |
-| Running the app from built packages | uv | `uv tool install drone_traj-*.whl --with drone_traj_core-*.whl`, then `drone-traj serve` |
-| Changing the Python services | uv | `uv run drone-traj serve` |
-| Changing the UI | uv, Node | `npm --prefix frontend run build`, then serve |
-| Changing the Rust core | uv, Cargo | `uv run drone-traj serve` (rebuilds the core) |
-| Checking everything | uv, Cargo, Node | `uv run drone-traj check` |
+If a tool comes from a machine-specific toolchain, point `DRONE_TOOLS_ENV` at a shell file that puts it on `PATH`; the scripts source it first.
 
-To build the two wheels, run `uv build --all-packages`. The `drone-traj-core` wheel is platform-specific and targets the stable ABI of Python 3.11 and later. The `drone-traj` wheel is pure Python and contains the built UI.
+To run without a checkout, install the two wheels with `uv tool install drone_traj-*.whl --with drone_traj_core-*.whl` and run `drone-traj serve`; only uv is needed.
+
+To build the two wheels, run `scripts/build.sh wheels`. The `drone-traj-core` wheel is platform-specific and targets the stable ABI of Python 3.11 and later. The `drone-traj` wheel is pure Python and contains the built UI.
 
 The numerical libraries and research CLI also run on Cargo alone:
 
@@ -53,7 +56,7 @@ The map shows the route, the photo positions, the per-surface coverage and the d
 
 An administrator configures an eligible Cesium ion token or Google Map Tiles API key, plus independently supplied site geometry. An explicit free-space demonstration is available when building data is not configured and is labeled accordingly. The photorealistic map is not silently treated as a collision model. See the [map setup and operator guide](docs/OPERATOR.md).
 
-`uv run drone-traj serve` runs the planner service on port 8081 and the BFF on 8080, both bound to loopback, in one process; Ctrl+C stops both. Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The BFF also forwards the research `GET /api/scenarios` and `POST /api/run` endpoints; `run` plans a scenario and returns its sampled reference.
+`scripts/run.sh` (or `uv run drone-traj serve`) runs the planner service on port 8081 and the BFF on 8080, both bound to loopback, in one process; Ctrl+C stops both. Open **http://127.0.0.1:8080**. The map needs internet access, eligible credentials and a WebGL-capable browser. The BFF also forwards the research `GET /api/scenarios` and `POST /api/run` endpoints; `run` plans a scenario and returns its sampled reference.
 
 ## Services and the Rust–Python boundary
 
@@ -102,11 +105,10 @@ The planner guarantees clearance for the reference centerline against the stated
 ## Check
 
 ```sh
-npm --prefix frontend ci          # once
-uv run drone-traj check           # Rust, frontend and Python
-uv run drone-traj check python    # or any of: rust, frontend, python
+scripts/test.sh                   # Rust, frontend and Python
+scripts/test.sh python            # or any of: rust, frontend, python
 ```
 
-The Rust group includes both examples and the public API documentation. Each group stops at its first failure.
+The Rust group includes both examples and the public API documentation.
 
 The committed dependency lockfiles support reproducible setup. Initial dependency installation needs registry access.

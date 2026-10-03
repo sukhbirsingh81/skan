@@ -3,11 +3,11 @@
 Run the checks from the workspace root.
 
 ```sh
-npm --prefix frontend ci
-uv run drone-traj check
+scripts/setup.sh    # once
+scripts/test.sh
 ```
 
-`drone-traj check` runs, in order:
+`scripts/test.sh` runs, in order:
 - **Rust:** formatting, Clippy, the tests, both examples and the documentation.
 - **Frontend:** type checks, tests, formatting and the build.
 - **Python:** the lockfile check, Ruff and pytest.
@@ -57,7 +57,7 @@ The Rust mission and inspection tests cover:
 
 The planner tests sample every inspection flight every 0.05 s. They check clearance, speed, acceleration, heading rate and pitch rate. They also check that each capture is at rest at its viewpoint pose.
 
-The 43 Python tests check three things:
+The 41 Python tests check three things:
 
 - **The compiled bindings:** they match the Rust contract.
 - **Both FastAPI services:** each is exercised directly, and the BFF is also tested forwarding to an in-process planner. The tests cover mission and inspection planning, loopback Host enforcement, body limits, bundled font and image assets, 415 and 405 responses, an unavailable planner and an unreachable planner.
