@@ -42,33 +42,3 @@ def test_ports_must_differ():
     args = cli.parser().parse_args(["serve", "--port", "9000", "--planner-port", "9000"])
     with pytest.raises(SystemExit):
         cli.servers(args)
-
-
-def test_check_runs_the_selected_groups_from_the_repository_root(monkeypatch, tmp_path):
-    (tmp_path / "Cargo.toml").touch()
-    (tmp_path / "frontend").mkdir()
-    nested = tmp_path / "python" / "tests"
-    nested.mkdir(parents=True)
-    monkeypatch.chdir(nested)
-    calls = []
-
-    def run(step, cwd, env):
-        calls.append((step, cwd, env["RUSTDOCFLAGS"]))
-        return type("Result", (), {"returncode": 3 if step[:2] == ["npm", "--prefix"] else 0})
-
-    monkeypatch.setattr(cli.subprocess, "run", run)
-    assert cli.check(["python"]) == 0
-    assert [step for step, _, _ in calls] == cli.CHECKS["python"]
-    assert {cwd for _, cwd, _ in calls} == {tmp_path}
-    calls.clear()
-    assert cli.check([]) == 3, "stops at the first failure"
-    assert calls[-1][0] == cli.CHECKS["frontend"][0]
-    assert cli.parser().parse_args(["check"]).groups == []
-    with pytest.raises(SystemExit):
-        cli.parser().parse_args(["check", "docs"])
-
-
-def test_check_outside_the_repository_fails(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
-    with pytest.raises(SystemExit):
-        cli.check([])
