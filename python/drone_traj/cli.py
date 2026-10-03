@@ -5,7 +5,7 @@ on its own loopback port, and stops both when either stops or on Ctrl+C.
 Use `--only` to run one of them, for example under a process manager.
 
 It works from an installed wheel as well as a checkout. Repository tasks
-(setup, builds and checks) live in `scripts/`.
+(setup, builds and checks) go through `./just.sh`.
 """
 
 import argparse

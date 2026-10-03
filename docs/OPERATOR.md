@@ -98,11 +98,11 @@ Map selections supply geodetic surface annotations, including the picked height.
 From the repository root, install dependencies once, then start:
 
 ```sh
-scripts/setup.sh
-scripts/run.sh --port 8080
+./just.sh setup
+./just.sh run --port 8080
 ```
 
-`run.sh` rebuilds the UI when its sources have changed and then runs `uv run drone-traj serve` with the given options.
+`./just.sh run` rebuilds the UI when its sources have changed and then runs `uv run drone-traj serve` with the given options.
 
 This runs the planner service on `127.0.0.1:8081` and the BFF on `127.0.0.1:8080` in one process; Ctrl+C stops both. To run them separately, for example under a process manager, start one service per process:
 

@@ -3,11 +3,11 @@
 Run the checks from the workspace root.
 
 ```sh
-scripts/setup.sh    # once
-scripts/test.sh
+./just.sh setup    # once
+./just.sh test
 ```
 
-`scripts/test.sh` runs, in order:
+`./just.sh test` runs, in order:
 - **Rust:** formatting, Clippy, the tests, both examples and the documentation.
 - **Frontend:** type checks, tests, formatting and the build.
 - **Python:** the lockfile check, Ruff and pytest.
