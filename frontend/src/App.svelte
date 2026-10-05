@@ -16,5 +16,10 @@
     }}
   />
 {:else}
-  <SignIn onSignIn={(email) => (session = signIn(email))} />
+  <SignIn
+    onSignIn={(username, password) => {
+      session = signIn(username, password);
+      return session !== null;
+    }}
+  />
 {/if}

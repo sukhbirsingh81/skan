@@ -2,7 +2,7 @@
 
 ## Signing in
 
-The app opens on a sign-in screen. In this prototype sign-in is a mock: any email address and password are accepted, nothing is sent to a server and the password is not stored. The session lasts for the browser tab. The initials button at the top right shows who is signed in and has **Sign out**.
+The app opens on a sign-in screen. In this prototype sign-in is a mock with one account: username **demo**, password **demo**. Other details are rejected with "Incorrect username or password." The check runs in the browser, nothing is sent to a server and the password is not stored. The session lasts for the browser tab. The initials button at the top right shows who is signed in and has **Sign out**.
 
 ## Planning an inspection
 

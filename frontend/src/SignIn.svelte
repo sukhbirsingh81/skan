@@ -1,33 +1,37 @@
 <script lang="ts">
   import Logo from './Logo.svelte';
 
-  /** Prototype sign-in: any address and password are accepted, and nothing leaves the page. */
-  let { onSignIn }: { onSignIn: (email: string) => void } = $props();
+  /**
+   * Prototype sign-in with the demo account. `onSignIn` checks the details and
+   * returns false when they are wrong; nothing leaves the page.
+   */
+  let { onSignIn }: { onSignIn: (username: string, password: string) => boolean } = $props();
 
-  let email = $state('');
+  let username = $state('');
   let password = $state('');
   let reveal = $state(false);
   let submitted = $state(false);
   let working = $state(false);
+  let rejected = $state(false);
 
-  const emailError = $derived(
-    !email.trim()
-      ? 'Enter your email address.'
-      : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-        ? ''
-        : 'Enter an email address like name@company.com.',
-  );
+  const usernameError = $derived(username.trim() ? '' : 'Enter your username.');
   const passwordError = $derived(password ? '' : 'Enter your password.');
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
     submitted = true;
-    if (emailError || passwordError || working) return;
+    rejected = false;
+    if (usernameError || passwordError || working) return;
     working = true;
     // A short pause so the transition reads as signing in.
     setTimeout(() => {
+      const accepted = onSignIn(username, password);
       password = '';
-      onSignIn(email);
+      working = false;
+      if (!accepted) {
+        rejected = true;
+        submitted = false;
+      }
     }, 450);
   }
 </script>
@@ -57,17 +61,21 @@
     <p class="lead">Plan drone inspections of any structure, right on the map.</p>
 
     <label class="field">
-      <span class="field-label">Email</span>
+      <span class="field-label">Username</span>
       <input
         class="text-input"
-        type="email"
+        type="text"
         autocomplete="username"
-        placeholder="name@company.com"
-        bind:value={email}
-        aria-invalid={submitted && !!emailError}
-        aria-describedby="email-error"
+        autocapitalize="none"
+        spellcheck="false"
+        placeholder="Username"
+        bind:value={username}
+        aria-invalid={(submitted && !!usernameError) || rejected}
+        aria-describedby="username-error"
       />
-      {#if submitted && emailError}<span class="error" id="email-error">{emailError}</span>{/if}
+      {#if submitted && usernameError}<span class="error" id="username-error">
+          {usernameError}
+        </span>{/if}
     </label>
 
     <label class="field">
@@ -96,13 +104,17 @@
         </span>{/if}
     </label>
 
+    {#if rejected}
+      <p class="error rejected" role="alert">Incorrect username or password.</p>
+    {/if}
+
     <button class="button primary wide large" type="submit" disabled={working}>
       {#if working}<span class="spinner" aria-hidden="true"></span> Signing in…{:else}Sign in{/if}
     </button>
 
     <p class="note">
-      This is a prototype. Sign-in is simulated, so any email and password work, and your password
-      is never sent or stored.
+      This is a prototype. Sign in with username <strong>demo</strong> and password
+      <strong>demo</strong>. Nothing is sent to a server and the password is never stored.
     </p>
   </form>
 </main>
@@ -196,6 +208,17 @@
     margin-top: 6px;
     font-size: 13px;
     color: var(--danger);
+  }
+  .rejected {
+    width: 100%;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--radius-m);
+    background: var(--danger-soft);
+    text-align: center;
+  }
+  .note strong {
+    color: var(--text-secondary);
   }
   .card > .button {
     margin-top: 8px;

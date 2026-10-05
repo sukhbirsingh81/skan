@@ -43,7 +43,7 @@ The frontend suite has 29 checks:
 - **Inspection state machine (10):** marking the ground and the top, including rejected taps; one active selection at a time; takeoff doubling as landing; re-marking the ground; tracing three corners, including rejected traces; box and setting edits with clamping, rotation wrap-around and nudging; the planner request with ordered faces; the photo and detail estimate; stale and malformed replies; the step order and the selection each step starts.
 - **Playback and geometry (6):** Hermite interpolation against the exact quintic, within 0.2 mm at 0.25 s spacing; heading wrap; capture timing; camera axes, the Cesium heading conversion and the frustum; box corners and coverage cells; tangent-plane offsets, traced footprints and station counts.
 - **Cesium adapter (11), against a fake SDK:** surface picking gates, credentials and credits, loading failures and cleanup; labelled markers; the target box with its edges, highlighted and labelled faces and camera framing; the route, viewpoints, coverage primitive, drone and frustum in plan ENU coordinates; place search through the Google geocoder; the camera view's pose, lens and sanitized errors.
-- **Mock session (2):** only a name and email are kept, never the password; names and initials.
+- **Mock session (2):** only the demo account (`demo` / `demo`) signs in, and only its name and username are kept, never the password; initials.
 
 The Rust mission and inspection tests cover:
 

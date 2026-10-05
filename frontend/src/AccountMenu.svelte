@@ -32,7 +32,7 @@
     <div class="menu glass" role="menu">
       <div class="who">
         <strong>{session.name}</strong>
-        <span>{session.email}</span>
+        <span>{session.username}</span>
       </div>
       <button class="item" role="menuitem" onclick={onSignOut}>Sign out</button>
     </div>

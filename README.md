@@ -43,7 +43,7 @@ The advanced example routes around a building under altitude-dependent wind and 
 
 ## Operator interface
 
-After a mock sign-in, the Google Photorealistic 3D map in Cesium fills the screen. A control centre at the bottom right walks through the inspection one step at a time:
+After a mock sign-in (username `demo`, password `demo`), the Google Photorealistic 3D map in Cesium fills the screen. A control centre at the bottom right walks through the inspection one step at a time:
 
 1. Find the structure, by searching or moving the map, and tap the ground beside it.
 2. Tap its top.

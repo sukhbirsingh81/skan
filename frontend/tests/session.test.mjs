@@ -9,7 +9,7 @@ const { outputFiles } = await build({
   write: false,
   platform: 'node',
 });
-const { initials, loadSession, nameFromEmail, signIn, signOut } = await import(
+const { DEMO, initials, loadSession, signIn, signOut } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 );
 
@@ -23,22 +23,25 @@ function storage() {
   };
 }
 
-test('the mock session keeps only a name and email, never the password', () => {
+test('only the demo account signs in, and the password is never kept', () => {
   const store = storage();
+  assert.deepEqual(DEMO, { username: 'demo', password: 'demo' });
   assert.equal(loadSession(store), null);
-  const session = signIn('  jane.doe@example.com ', store);
-  assert.deepEqual(session, { name: 'Jane Doe', email: 'jane.doe@example.com' });
+  assert.equal(signIn('demo', 'wrong', store), null);
+  assert.equal(signIn('someone', 'demo', store), null);
+  assert.equal(signIn('demo', 'Demo', store), null, 'passwords are case-sensitive');
+  assert.equal(store.values.size, 0);
+  const session = signIn('  Demo ', 'demo', store);
+  assert.deepEqual(session, { name: 'Demo User', username: 'demo' });
   assert.deepEqual(loadSession(store), session);
-  assert.deepEqual(Object.keys(JSON.parse([...store.values.values()][0])), ['name', 'email']);
+  assert.equal([...store.values.values()][0].includes('"password"'), false);
   signOut(store);
   assert.equal(loadSession(store), null);
   store.setItem('drone-traj.session', '{broken');
   assert.equal(loadSession(store), null);
 });
 
-test('names and initials come from the email address', () => {
-  assert.equal(nameFromEmail('sam_lee-ops@example.com'), 'Sam Lee Ops');
-  assert.equal(nameFromEmail('@example.com'), 'Operator');
-  assert.equal(initials('Sam Lee Ops'), 'SL');
+test('initials come from the display name', () => {
+  assert.equal(initials('Demo User'), 'DU');
   assert.equal(initials(''), '?');
 });

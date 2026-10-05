@@ -1,28 +1,25 @@
 /**
- * A mock sign-in for the prototype. Nothing is sent anywhere and no password is
- * kept: the session only remembers who signed in, for this browser tab.
+ * A mock sign-in for the prototype. The only account is the demo account,
+ * checked in the browser: nothing is sent anywhere and the password is never
+ * kept. The session only remembers who signed in, for this browser tab.
  */
 export interface Session {
   name: string;
-  email: string;
+  username: string;
 }
+
+/** The prototype's single account. */
+export const DEMO = { username: 'demo', password: 'demo' } as const;
 
 const KEY = 'drone-traj.session';
 
 export function loadSession(storage: Pick<Storage, 'getItem'> = sessionStorage): Session | null {
   try {
     const value = JSON.parse(storage.getItem(KEY) ?? 'null');
-    return typeof value?.name === 'string' && typeof value?.email === 'string' ? value : null;
+    return typeof value?.name === 'string' && typeof value?.username === 'string' ? value : null;
   } catch {
     return null;
   }
-}
-
-/** A display name from an email address: "jane.doe@example.com" becomes "Jane Doe". */
-export function nameFromEmail(email: string): string {
-  const local = email.split('@')[0] ?? '';
-  const words = local.split(/[._-]+/).filter(Boolean);
-  return words.map((word) => word[0].toUpperCase() + word.slice(1)).join(' ') || 'Operator';
 }
 
 export function initials(name: string): string {
@@ -36,8 +33,14 @@ export function initials(name: string): string {
   );
 }
 
-export function signIn(email: string, storage: Pick<Storage, 'setItem'> = sessionStorage): Session {
-  const session = { name: nameFromEmail(email.trim()), email: email.trim() };
+/** Signs in with the demo account; returns null for anything else. */
+export function signIn(
+  username: string,
+  password: string,
+  storage: Pick<Storage, 'setItem'> = sessionStorage,
+): Session | null {
+  if (username.trim().toLowerCase() !== DEMO.username || password !== DEMO.password) return null;
+  const session = { name: 'Demo User', username: DEMO.username };
   storage.setItem(KEY, JSON.stringify(session));
   return session;
 }
