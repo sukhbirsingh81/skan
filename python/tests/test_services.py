@@ -134,6 +134,30 @@ def test_inspection_plan_through_both_services(client_name, request):
     assert post(client, "/api/inspection/plan", '{"target": 1}').status_code == 400
 
 
+def test_structure_inspection_through_the_bff(frontend):
+    request = json.loads(INSPECTION)
+    target = request.pop("target")
+    request["structure"] = {
+        "center": target["center"],
+        "rotation": 15,
+        "blocks": [
+            {"x": 0, "y": 0, "width": 16, "depth": 10, "height": 8, "faces": ["front", "roof"]},
+            {"x": 0, "y": 0, "width": 6, "depth": 6, "base": 8, "height": 6, "faces": ["roof"]},
+        ],
+    }
+    response = post(frontend, "/api/inspection/plan", json.dumps(request))
+    assert response.status_code == 200, response.text
+    plan = response.json()
+    assert "target" not in plan
+    assert len(plan["structure"]["blocks"]) == 2
+    assert {vp["block"] for vp in plan["viewpoints"]} == {0, 1}
+    # The podium roof under the stacked block is inside the structure.
+    podium_roof = next(
+        face for face in plan["coverage"]["faces"] if face["block"] == 0 and face["face"] == "roof"
+    )
+    assert any(podium_roof["hidden"]) and not all(podium_roof["hidden"])
+
+
 def test_unconfigured_mission_planning_is_unavailable():
     client = TestClient(
         planner_service.create_app("No planning model configured."), base_url="http://localhost"

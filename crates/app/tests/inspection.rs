@@ -1,7 +1,9 @@
 //! Geographic inspection missions through the public mission service.
 
 use drone_app::{
-    inspection::{InspectionRequest, InspectionSettings, InspectionTarget},
+    inspection::{
+        BlockInput, InspectionRequest, InspectionSettings, InspectionTarget, StructureInput,
+    },
     mission::{Coverage, GeoPoint, MissionError, MissionService, SiteModel},
 };
 use planner::inspection::Face;
@@ -26,13 +28,14 @@ fn request(rotation: f64, faces: Vec<Face>) -> InspectionRequest {
     InspectionRequest {
         takeoff: offset(-35.0, -30.0),
         landing: offset(35.0, -30.0),
-        target: InspectionTarget {
+        target: Some(InspectionTarget {
             center: BASE,
             width: 20.0,
             depth: 14.0,
             height: 12.0,
             rotation,
-        },
+        }),
+        structure: None,
         settings: InspectionSettings {
             standoff: 8.0,
             overlap: 0.6,
@@ -138,7 +141,7 @@ fn site_buildings_constrain_the_inspection() -> Result<(), Box<dyn std::error::E
 fn invalid_requests_and_unavailable_planning_fail_clearly() {
     let service = MissionService::free_space();
     let mut tall = request(0.0, Face::ALL.to_vec());
-    tall.target.height = 500.0;
+    tall.target.as_mut().ok_or("target").unwrap().height = 500.0;
     assert!(matches!(
         service.inspect(tall),
         Err(MissionError::Invalid(_))
@@ -208,5 +211,143 @@ fn endpoints_outside_the_site_and_low_ceilings_fail_clearly()
         site(2.0)?.inspect(request(0.0, Face::ALL.to_vec())),
         Err(MissionError::Invalid(message)) if message.contains("too low")
     ));
+    Ok(())
+}
+
+fn block(x: f64, y: f64, width: f64, depth: f64, height: f64, faces: &[Face]) -> BlockInput {
+    BlockInput {
+        x,
+        y,
+        width,
+        depth,
+        base: 0.0,
+        height,
+        faces: faces.to_vec(),
+    }
+}
+
+/// An L-shaped building: a 24 m × 10 m wing and a 10 m × 14 m wing at its east end.
+fn l_shape(rotation: f64) -> InspectionRequest {
+    let mut request = request(rotation, Face::ALL.to_vec());
+    request.target = None;
+    request.structure = Some(StructureInput {
+        center: BASE,
+        rotation,
+        blocks: vec![
+            block(0.0, 0.0, 24.0, 10.0, 9.0, &Face::ALL),
+            block(7.0, 12.0, 10.0, 14.0, 15.0, &Face::ALL),
+        ],
+    });
+    request
+}
+
+#[test]
+fn a_structure_of_blocks_is_inspected_in_one_flight() -> Result<(), Box<dyn std::error::Error>> {
+    let plan = MissionService::free_space().inspect(l_shape(20.0))?;
+    assert!(plan.target.is_none());
+    let structure = plan.structure.as_ref().ok_or("structure output")?;
+    assert_eq!(structure.blocks.len(), 2);
+    assert_eq!(structure.rotation, 20.0);
+    for block in 0..2 {
+        assert!(plan.viewpoints.iter().any(|vp| vp.block == Some(block)));
+    }
+    assert!(
+        plan.coverage
+            .faces
+            .iter()
+            .all(|face| face.block.is_some() && face.hidden.is_some())
+    );
+    // The wings touch: the wall where they meet is partly inside and not counted.
+    let shared = plan
+        .coverage
+        .faces
+        .iter()
+        .find(|face| face.block == Some(1) && face.face == Face::Front)
+        .ok_or("shared wall")?;
+    assert!(
+        shared
+            .hidden
+            .as_ref()
+            .is_some_and(|hidden| hidden.contains(&true))
+    );
+    assert!(
+        plan.coverage.fraction > 0.9,
+        "coverage {}",
+        plan.coverage.fraction
+    );
+    assert!(
+        plan.viewpoints
+            .windows(2)
+            .all(|pair| pair[0].capture_time < pair[1].capture_time)
+    );
+    let json = serde_json::to_value(&plan)?;
+    assert!(json.get("target").is_none());
+    assert!(json["viewpoints"][0].get("block").is_some());
+    Ok(())
+}
+
+#[test]
+fn box_plans_keep_their_output_shape() -> Result<(), Box<dyn std::error::Error>> {
+    let plan = MissionService::free_space().inspect(request(0.0, vec![Face::Front]))?;
+    let json = serde_json::to_value(&plan)?;
+    assert!(json.get("target").is_some());
+    assert!(json.get("structure").is_none());
+    assert!(json["viewpoints"][0].get("block").is_none());
+    assert!(json["coverage"]["faces"][0].get("hidden").is_none());
+    assert!(json["coverage"]["faces"][0].get("block").is_none());
+    Ok(())
+}
+
+#[test]
+fn invalid_structures_fail_clearly() {
+    let service = MissionService::free_space();
+    let invalid = |request: InspectionRequest, text: &str| {
+        let result = service.inspect(request);
+        assert!(
+            matches!(&result, Err(MissionError::Invalid(message)) if message.contains(text)),
+            "{text}: {result:?}"
+        );
+    };
+    let mut both = l_shape(0.0);
+    both.target = request(0.0, Face::ALL.to_vec()).target;
+    invalid(both, "not both");
+    let mut neither = l_shape(0.0);
+    neither.structure = None;
+    invalid(neither, "Mark the structure");
+    let mut nothing = l_shape(0.0);
+    for block in &mut nothing.structure.as_mut().unwrap().blocks {
+        block.faces.clear();
+    }
+    invalid(nothing, "at least one surface");
+    let mut high = l_shape(0.0);
+    high.structure.as_mut().unwrap().blocks[1].base = 110.0;
+    invalid(high, "below 120 m");
+    let mut many = l_shape(0.0);
+    many.structure.as_mut().unwrap().blocks = (0..33)
+        .map(|i| block(f64::from(i), 0.0, 2.0, 2.0, 2.0, &[Face::Roof]))
+        .collect();
+    invalid(many, "at most 32");
+    let mut empty = l_shape(0.0);
+    empty.structure.as_mut().unwrap().blocks.clear();
+    invalid(empty, "at least one block");
+}
+
+#[test]
+fn structure_requests_parse_with_defaults() -> Result<(), Box<dyn std::error::Error>> {
+    let json = serde_json::json!({
+        "takeoff": offset(-30.0, -30.0),
+        "landing": offset(30.0, -30.0),
+        "structure": {
+            "center": BASE,
+            "blocks": [{ "x": 0, "y": 0, "width": 10, "depth": 10, "height": 8, "faces": ["roof"] }],
+        },
+    });
+    let parsed: InspectionRequest = serde_json::from_value(json.clone())?;
+    let structure = parsed.structure.ok_or("structure")?;
+    assert_eq!(structure.rotation, 0.0);
+    assert_eq!(structure.blocks[0].base, 0.0);
+    let mut extra = json;
+    extra["structure"]["blocks"][0]["colour"] = "red".into();
+    assert!(serde_json::from_value::<InspectionRequest>(extra).is_err());
     Ok(())
 }

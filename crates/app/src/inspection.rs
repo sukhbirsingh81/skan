@@ -1,6 +1,7 @@
-//! Geographic inspection missions: a marked box structure, takeoff and landing.
+//! Geographic inspection missions: a marked structure, takeoff and landing.
 //!
-//! The request describes the structure on the map. Planning happens in a frame
+//! The request describes the structure on the map, either as one box (`target`)
+//! or as several blocks sharing one frame (`structure`). Planning happens in a frame
 //! aligned with the structure (see `docs/INSPECTION.md`), and every output is
 //! rotated back into the local east-north-up frame whose origin is returned.
 
@@ -8,8 +9,8 @@ use common::{Limits, Position};
 use planner::{
     advanced::{Bounds, Building, RouteOptions, World},
     inspection::{
-        Camera, Face, FaceCoverage, Inspection, InspectionError, InspectionSpec, PoseLimits,
-        plan_inspection,
+        Camera, Capture, Face, FaceCoverage, InspectionError, InspectionSpec, MAX_BLOCKS,
+        PoseLimits, PoseTrajectory, Surface, plan_inspection, plan_structure_inspection,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -49,6 +50,42 @@ pub struct InspectionTarget {
     /// Angle from east to the width axis, counter-clockwise, in degrees.
     #[serde(default)]
     pub rotation: f64,
+}
+
+/// One block of a structure, in the structure's frame: x along its width axis,
+/// y along its depth axis, z up from the structure's base.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BlockInput {
+    /// Centre of the block's footprint along the width axis, in metres.
+    pub x: f64,
+    /// Centre of the block's footprint along the depth axis, in metres.
+    pub y: f64,
+    /// Size along the width axis, in metres.
+    pub width: f64,
+    /// Size along the depth axis, in metres.
+    pub depth: f64,
+    /// Height of the block's bottom above the structure's base, in metres.
+    #[serde(default)]
+    pub base: f64,
+    /// Height of the block itself, in metres.
+    pub height: f64,
+    /// Faces of this block to inspect. Parts inside other blocks are left out.
+    #[serde(default)]
+    pub faces: Vec<Face>,
+}
+
+/// A structure made of blocks that share one frame and may touch or overlap.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StructureInput {
+    /// Origin of the structure's frame. Its height is the ellipsoid height of the ground there.
+    pub center: GeoPoint,
+    /// Angle from east to the width axis, counter-clockwise, in degrees.
+    #[serde(default)]
+    pub rotation: f64,
+    /// The blocks.
+    pub blocks: Vec<BlockInput>,
 }
 
 /// How to inspect the structure. Omitted fields use the documented defaults.
@@ -106,8 +143,12 @@ pub struct InspectionRequest {
     pub takeoff: GeoPoint,
     /// Selected landing surface location.
     pub landing: GeoPoint,
-    /// The marked structure.
-    pub target: InspectionTarget,
+    /// The marked structure as one box. Give this or `structure`.
+    #[serde(default)]
+    pub target: Option<InspectionTarget>,
+    /// The marked structure as several blocks. Give this or `target`.
+    #[serde(default)]
+    pub structure: Option<StructureInput>,
     /// Inspection settings.
     #[serde(default)]
     pub settings: InspectionSettings,
@@ -129,6 +170,34 @@ pub struct TargetBox {
     pub height: f64,
     /// Angle from east to the width axis, counter-clockwise, in degrees.
     pub rotation: f64,
+}
+
+/// One block of the structure in the output frame.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct BlockOutput {
+    /// Footprint centre along the width axis, in metres.
+    pub x: f64,
+    /// Footprint centre along the depth axis, in metres.
+    pub y: f64,
+    /// Size along the width axis.
+    pub width: f64,
+    /// Size along the depth axis.
+    pub depth: f64,
+    /// Bottom above the structure's base.
+    pub base: f64,
+    /// Height of the block.
+    pub height: f64,
+}
+
+/// The structure in the output frame.
+#[derive(Debug, Clone, Serialize)]
+pub struct StructureOutput {
+    /// Origin of the structure's frame in local ENU metres.
+    pub center: [f64; 3],
+    /// Angle from east to the width axis, counter-clockwise, in degrees.
+    pub rotation: f64,
+    /// The blocks.
+    pub blocks: Vec<BlockOutput>,
 }
 
 /// The camera as planned, in degrees.
@@ -155,6 +224,9 @@ pub struct ViewpointOutput {
     pub pitch: f64,
     /// Face being imaged.
     pub face: Face,
+    /// Block whose face is imaged, for a structure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block: Option<usize>,
     /// Time of the capture, in seconds.
     pub capture_time: f64,
 }
@@ -181,6 +253,9 @@ pub struct PoseSampleOutput {
 pub struct FaceCoverageOutput {
     /// The face.
     pub face: Face,
+    /// Block the face belongs to, for a structure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block: Option<usize>,
     /// Fraction of cells seen at least once.
     pub fraction: f64,
     /// Corner where the cell grid starts.
@@ -199,12 +274,15 @@ pub struct FaceCoverageOutput {
     pub rows: usize,
     /// Captures seeing each cell, row-major from the origin corner.
     pub views: Vec<u16>,
+    /// For a structure, whether each cell lies inside another block and is not counted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<Vec<bool>>,
 }
 
 /// Coverage of the whole inspection.
 #[derive(Debug, Clone, Serialize)]
 pub struct CoverageOutput {
-    /// Fraction of all cells seen at least once.
+    /// Fraction of all counted cells seen at least once.
     pub fraction: f64,
     /// Per-face detail.
     pub faces: Vec<FaceCoverageOutput>,
@@ -232,8 +310,12 @@ pub struct InspectionPlan {
     pub geometry: Coverage,
     /// Name of the site or the free-space mode.
     pub site_label: String,
-    /// The marked structure.
-    pub target: TargetBox,
+    /// The marked structure, when it was given as one box.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<TargetBox>,
+    /// The marked structure, when it was given as blocks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub structure: Option<StructureOutput>,
     /// The camera.
     pub camera: CameraOutput,
     /// Effective settings after defaults.
@@ -316,34 +398,86 @@ fn position([x, y, z]: [f64; 3]) -> Result<Position, MissionError> {
     Position::new(x, y, z).map_err(|_| MissionError::Failed("Could not represent a position."))
 }
 
-fn validate(request: &InspectionRequest) -> Result<(), MissionError> {
-    request.takeoff.validate()?;
-    request.landing.validate()?;
-    request.target.center.validate()?;
-    let target = request.target;
-    let settings = &request.settings;
-    let camera = request.camera;
-    let within =
-        |value: f64, low: f64, high: f64| value.is_finite() && (low..=high).contains(&value);
-    if !within(target.width, 1.0, 150.0) || !within(target.depth, 1.0, 150.0) {
+fn within(value: f64, low: f64, high: f64) -> bool {
+    value.is_finite() && (low..=high).contains(&value)
+}
+
+/// Shared by a box target and every block of a structure.
+fn validate_size(width: f64, depth: f64, height: f64) -> Result<(), MissionError> {
+    if !within(width, 1.0, 150.0) || !within(depth, 1.0, 150.0) {
         return Err(invalid(
             "Give the structure a width and depth from 1 to 150 m.",
         ));
     }
-    if !within(target.height, 1.0, 120.0) {
+    if !within(height, 1.0, 120.0) {
         return Err(invalid("Give the structure a height from 1 to 120 m."));
     }
-    if !within(target.rotation, -360.0, 360.0) {
+    Ok(())
+}
+
+fn validate_rotation(rotation: f64) -> Result<(), MissionError> {
+    if !within(rotation, -360.0, 360.0) {
         return Err(invalid("Give the structure a rotation from −360° to 360°."));
     }
+    Ok(())
+}
+
+fn validate_structure(structure: &StructureInput) -> Result<(), MissionError> {
+    structure.center.validate()?;
+    validate_rotation(structure.rotation)?;
+    if structure.blocks.is_empty() {
+        return Err(invalid("Add at least one block to the structure."));
+    }
+    if structure.blocks.len() > MAX_BLOCKS {
+        return Err(invalid("A structure can have at most 32 blocks."));
+    }
+    for block in &structure.blocks {
+        validate_size(block.width, block.depth, block.height)?;
+        if !within(block.x, -200.0, 200.0) || !within(block.y, -200.0, 200.0) {
+            return Err(invalid(
+                "Keep every block within 200 m of the structure's centre.",
+            ));
+        }
+        if !within(block.base, 0.0, 119.0) || block.base + block.height > 120.0 {
+            return Err(invalid("Keep every block below 120 m."));
+        }
+        if block.faces.len() > Face::ALL.len() * 2 {
+            return Err(invalid("List each face to inspect once."));
+        }
+    }
+    if structure.blocks.iter().all(|block| block.faces.is_empty()) {
+        return Err(invalid("Select at least one surface to inspect."));
+    }
+    Ok(())
+}
+
+fn validate(request: &InspectionRequest) -> Result<(), MissionError> {
+    request.takeoff.validate()?;
+    request.landing.validate()?;
+    match (&request.target, &request.structure) {
+        (Some(target), None) => {
+            target.center.validate()?;
+            validate_size(target.width, target.depth, target.height)?;
+            validate_rotation(target.rotation)?;
+            if request.settings.faces.is_empty() {
+                return Err(invalid("Select at least one face to inspect."));
+            }
+        }
+        (None, Some(structure)) => validate_structure(structure)?,
+        (None, None) => return Err(invalid("Mark the structure to inspect.")),
+        (Some(_), Some(_)) => {
+            return Err(invalid(
+                "Give the structure either as one box or as blocks, not both.",
+            ));
+        }
+    }
+    let settings = &request.settings;
+    let camera = request.camera;
     if !within(settings.standoff, 3.0, 40.0) {
         return Err(invalid("Choose a stand-off distance from 3 to 40 m."));
     }
     if !within(settings.overlap, 0.0, 0.9) {
         return Err(invalid("Choose an image overlap from 0 to 90%."));
-    }
-    if settings.faces.is_empty() {
-        return Err(invalid("Select at least one face to inspect."));
     }
     if settings.faces.len() > Face::ALL.len() * 2 {
         return Err(invalid("List each face to inspect once."));
@@ -362,14 +496,75 @@ fn validate(request: &InspectionRequest) -> Result<(), MissionError> {
     Ok(())
 }
 
+/// The structure in its own frame: a box target becomes one block.
+struct Model {
+    center: GeoPoint,
+    rotation: f64,
+    blocks: Vec<Building>,
+    surfaces: Vec<Surface>,
+}
+
+fn model(request: &InspectionRequest) -> Result<Model, MissionError> {
+    let modelled = |_| MissionError::Failed("Could not model the structure.");
+    if let Some(target) = request.target {
+        let (hw, hd, h) = (target.width / 2.0, target.depth / 2.0, target.height);
+        let building =
+            Building::new(position([-hw, -hd, 0.0])?, position([hw, hd, h])?).map_err(modelled)?;
+        return Ok(Model {
+            center: target.center,
+            rotation: target.rotation,
+            blocks: vec![building],
+            surfaces: Vec::new(),
+        });
+    }
+    let Some(structure) = &request.structure else {
+        return Err(invalid("Mark the structure to inspect."));
+    };
+    let mut blocks = Vec::with_capacity(structure.blocks.len());
+    let mut surfaces = Vec::new();
+    for (index, block) in structure.blocks.iter().enumerate() {
+        let (hw, hd) = (block.width / 2.0, block.depth / 2.0);
+        blocks.push(
+            Building::new(
+                position([block.x - hw, block.y - hd, block.base])?,
+                position([block.x + hw, block.y + hd, block.base + block.height])?,
+            )
+            .map_err(modelled)?,
+        );
+        surfaces.extend(
+            block
+                .faces
+                .iter()
+                .map(|&face| Surface { block: index, face }),
+        );
+    }
+    Ok(Model {
+        center: structure.center,
+        rotation: structure.rotation,
+        blocks,
+        surfaces,
+    })
+}
+
+/// What both kinds of plan share once they are flown.
+struct Planned {
+    trajectory: PoseTrajectory,
+    waypoints: Vec<Position>,
+    captures: Vec<Capture>,
+    skipped: usize,
+    distance: f64,
+    coverage: Vec<(Option<usize>, FaceCoverage, Option<Vec<bool>>)>,
+}
+
 impl MissionService {
     /// Plans an inspection of the marked structure between the selected points.
     pub fn inspect(&self, request: InspectionRequest) -> Result<InspectionPlan, MissionError> {
         validate(&request)?;
+        let structure = model(&request)?;
         let (origin, site, coverage, label) = match &self.geometry {
             Geometry::Unavailable(message) => return Err(MissionError::Unavailable(message)),
             Geometry::FreeSpace => (
-                request.target.center,
+                structure.center,
                 None,
                 Coverage::FreeSpace,
                 FREE_SPACE_LABEL,
@@ -382,9 +577,8 @@ impl MissionService {
             ),
         };
         let enu = EnuFrame::new(origin);
-        let target = request.target;
-        let center = enu.project(target.center);
-        let frame = TargetFrame::new(center, target.rotation);
+        let center = enu.project(structure.center);
+        let frame = TargetFrame::new(center, structure.rotation);
         let start_enu = enu.hover_position(request.takeoff)?.components();
         let goal_enu = enu.hover_position(request.landing)?.components();
         for point in [start_enu, goal_enu] {
@@ -403,18 +597,32 @@ impl MissionService {
         let start = frame.to_local(start_enu);
         let goal = frame.to_local(goal_enu);
         let settings = &request.settings;
-        let (hw, hd, h) = (target.width / 2.0, target.depth / 2.0, target.height);
-        let building = Building::new(position([-hw, -hd, 0.0])?, position([hw, hd, h])?)
-            .map_err(|_| MissionError::Failed("Could not model the structure."))?;
+        // Extent of the structure in its frame.
+        let mut extent_low = [f64::INFINITY; 3];
+        let mut extent_high = [f64::NEG_INFINITY; 3];
+        for block in &structure.blocks {
+            let (lo, hi) = (
+                block.bounds().min().components(),
+                block.bounds().max().components(),
+            );
+            for axis in 0..3 {
+                extent_low[axis] = extent_low[axis].min(lo[axis]);
+                extent_high[axis] = extent_high[axis].max(hi[axis]);
+            }
+        }
 
         // Airspace in the target frame: room around the viewpoints, the endpoints and the roof pass.
         let reach = settings.standoff + MARGIN;
         let mut low = [
-            -hw - reach,
-            -hd - reach,
+            extent_low[0] - reach,
+            extent_low[1] - reach,
             start[2].min(goal[2]).min(0.0) - 2.0,
         ];
-        let mut high = [hw + reach, hd + reach, h + settings.standoff + MARGIN];
+        let mut high = [
+            extent_high[0] + reach,
+            extent_high[1] + reach,
+            extent_high[2] + settings.standoff + MARGIN,
+        ];
         for point in [start, goal] {
             for axis in 0..2 {
                 low[axis] = low[axis].min(point[axis] - MARGIN);
@@ -422,7 +630,7 @@ impl MissionService {
             }
             high[2] = high[2].max(point[2] + MARGIN);
         }
-        let mut buildings = vec![building];
+        let mut buildings = structure.blocks.clone();
         if let Some(site) = site {
             // Site boxes are axis-aligned in ENU. Their bounding boxes in the target
             // frame enclose them, so collision checks stay conservative.
@@ -465,11 +673,22 @@ impl MissionService {
             ));
         }
         if low[2] < 0.0 {
-            // Fill the space under the structure's base so no route passes beneath it.
-            buildings.push(
-                Building::new(position([-hw, -hd, low[2]])?, position([hw, hd, 0.0])?)
-                    .map_err(|_| MissionError::Failed("Could not model the structure."))?,
-            );
+            // Fill the space under each block on the base so no route passes beneath it.
+            for block in &structure.blocks {
+                let (lo, hi) = (
+                    block.bounds().min().components(),
+                    block.bounds().max().components(),
+                );
+                if lo[2] == 0.0 {
+                    buildings.push(
+                        Building::new(
+                            position([lo[0], lo[1], low[2]])?,
+                            position([hi[0], hi[1], 0.0])?,
+                        )
+                        .map_err(|_| MissionError::Failed("Could not model the structure."))?,
+                    );
+                }
+            }
         }
         let bounds = Bounds::new(position(low)?, position(high)?)
             .map_err(|_| invalid("Mark the structure inside the configured site."))?;
@@ -522,17 +741,56 @@ impl MissionService {
             max_cells: 70_000,
             ..RouteOptions::default()
         };
-        let inspection = plan_inspection(
-            &world,
-            building,
-            position(start)?,
-            position(goal)?,
-            &spec,
-            limits,
-            options,
-        )
-        .map_err(inspection_error)?;
-        let duration = inspection.trajectory.duration();
+        let (start, goal) = (position(start)?, position(goal)?);
+        let planned = if request.target.is_some() {
+            let inspection = plan_inspection(
+                &world,
+                structure.blocks[0],
+                start,
+                goal,
+                &spec,
+                limits,
+                options,
+            )
+            .map_err(inspection_error)?;
+            Planned {
+                trajectory: inspection.trajectory,
+                waypoints: inspection.waypoints,
+                captures: inspection.captures,
+                skipped: inspection.skipped,
+                distance: inspection.distance,
+                coverage: inspection
+                    .coverage
+                    .into_iter()
+                    .map(|face| (None, face, None))
+                    .collect(),
+            }
+        } else {
+            let inspection = plan_structure_inspection(
+                &world,
+                &structure.blocks,
+                &structure.surfaces,
+                start,
+                goal,
+                &spec,
+                limits,
+                options,
+            )
+            .map_err(inspection_error)?;
+            Planned {
+                trajectory: inspection.trajectory,
+                waypoints: inspection.waypoints,
+                captures: inspection.captures,
+                skipped: inspection.skipped,
+                distance: inspection.distance,
+                coverage: inspection
+                    .coverage
+                    .into_iter()
+                    .map(|surface| (Some(surface.block), surface.coverage, Some(surface.hidden)))
+                    .collect(),
+            }
+        };
+        let duration = planned.trajectory.duration();
         if duration > MAX_DURATION {
             return Err(invalid(
                 "The inspection would take longer than 30 minutes. Increase the stand-off or reduce the overlap.",
@@ -541,7 +799,7 @@ impl MissionService {
         if let Some(site) = site {
             // Straight legs between stops inside the convex site bounds stay inside it.
             let bounds = site.world.bounds();
-            if inspection
+            if planned
                 .waypoints
                 .iter()
                 .any(|p| position(frame.to_enu(p.components())).is_ok_and(|p| !bounds.contains(p)))
@@ -552,14 +810,7 @@ impl MissionService {
             }
         }
         output(
-            &inspection,
-            &frame,
-            origin,
-            coverage,
-            label,
-            &request,
-            camera,
-            limits,
+            &planned, &frame, origin, coverage, label, &request, camera, limits,
         )
     }
 }
@@ -570,7 +821,7 @@ fn inspection_error(error: InspectionError) -> MissionError {
             MissionError::Failed("The inspection settings could not be applied.")
         }
         InspectionError::NoViewpoints => invalid(
-            "No viewpoint around the structure is clear and reachable. Check the stand-off and the site.",
+            "No viewpoint around the structure is clear and reachable. Check the stand-off, the site and that the selected surfaces are on the outside.",
         ),
         InspectionError::Route {
             context: "takeoff", ..
@@ -589,7 +840,7 @@ fn inspection_error(error: InspectionError) -> MissionError {
 
 #[allow(clippy::too_many_arguments)]
 fn output(
-    inspection: &Inspection,
+    inspection: &Planned,
     frame: &TargetFrame,
     origin: GeoPoint,
     geometry: Coverage,
@@ -631,6 +882,7 @@ fn output(
                 heading: frame.heading_to_enu(vp.pose.heading),
                 pitch: vp.pose.pitch.to_degrees(),
                 face: vp.face,
+                block: request.structure.as_ref().map(|_| vp.block),
                 capture_time: capture.time,
             }
         })
@@ -638,9 +890,11 @@ fn output(
     let faces: Vec<FaceCoverageOutput> = inspection
         .coverage
         .iter()
-        .map(|face: &FaceCoverage| FaceCoverageOutput {
+        .map(|(block, face, hidden)| FaceCoverageOutput {
             face: face.face,
-            fraction: face.fraction(),
+            block: *block,
+            fraction: counted(face, hidden.as_deref()).1 as f64
+                / counted(face, hidden.as_deref()).0.max(1) as f64,
             origin: frame.to_enu(face.origin.components()),
             u: frame.rotate(face.u),
             v: frame.rotate(face.v),
@@ -649,25 +903,43 @@ fn output(
             columns: face.columns,
             rows: face.rows,
             views: face.views.clone(),
+            hidden: hidden.clone(),
         })
         .collect();
-    let cells: usize = faces.iter().map(|face| face.views.len()).sum();
-    let seen: usize = faces
+    let (cells, seen) = inspection
+        .coverage
         .iter()
-        .map(|face| face.views.iter().filter(|&&count| count > 0).count())
-        .sum();
-    let target = request.target;
+        .map(|(_, face, hidden)| counted(face, hidden.as_deref()))
+        .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+    let target = request.target.map(|target| TargetBox {
+        center: frame.center,
+        width: target.width,
+        depth: target.depth,
+        height: target.height,
+        rotation: target.rotation,
+    });
+    let structure = request.structure.as_ref().map(|structure| StructureOutput {
+        center: frame.center,
+        rotation: structure.rotation,
+        blocks: structure
+            .blocks
+            .iter()
+            .map(|block| BlockOutput {
+                x: block.x,
+                y: block.y,
+                width: block.width,
+                depth: block.depth,
+                base: block.base,
+                height: block.height,
+            })
+            .collect(),
+    });
     Ok(InspectionPlan {
         origin,
         geometry,
         site_label: label.to_owned(),
-        target: TargetBox {
-            center: frame.center,
-            width: target.width,
-            depth: target.depth,
-            height: target.height,
-            rotation: target.rotation,
-        },
+        target,
+        structure,
         camera: CameraOutput {
             horizontal_fov: camera.horizontal_fov().to_degrees(),
             vertical_fov: camera.vertical_fov().to_degrees(),
@@ -699,6 +971,20 @@ fn output(
             faces,
         },
     })
+}
+
+/// Cells counted for coverage and how many of them are seen; hidden cells are not counted.
+fn counted(face: &FaceCoverage, hidden: Option<&[bool]>) -> (usize, usize) {
+    let mut cells = 0;
+    let mut seen = 0;
+    for (index, &views) in face.views.iter().enumerate() {
+        if hidden.is_some_and(|hidden| hidden.get(index) == Some(&true)) {
+            continue;
+        }
+        cells += 1;
+        seen += usize::from(views > 0);
+    }
+    (cells, seen)
 }
 
 #[cfg(test)]
