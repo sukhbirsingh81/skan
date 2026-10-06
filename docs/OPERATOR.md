@@ -65,6 +65,20 @@ The initial camera opens at Munich. The administrator can set `DRONE_MAP_LONGITU
 
 Google tiles provide the visual map. The app does not extract their meshes into a collision map. The planner checks an independent site model or an explicitly enabled free-space demonstration. This distinction is shown after planning. Google also requires its logo and tile attribution to remain visible; the viewer retains Cesium's credit display and reserves bottom-edge space for it. [Map Tiles policies](https://developers.google.com/maps/documentation/tile/policies)
 
+### Building outlines from OpenStreetMap
+
+When an operator taps a building in the Shape step, the BFF looks up OpenStreetMap buildings within 25 m of the tapped point and returns the outline that contains it, or the nearest one. The browser turns the outline into blocks. Only the tapped coordinates are sent, with a generic `drone-traj building outline lookup` user agent; no credentials, names or other data leave the machine. The BFF sends one request at a time, caches up to 256 answers in memory and needs outbound HTTPS to the source.
+
+Choose the source with `DRONE_BUILDING_LOOKUP`:
+
+| Value | Source | Use |
+| --- | --- | --- |
+| `overpass` (default) | An [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) server at `DRONE_OVERPASS_URL`, by default the public `https://overpass-api.de/api/interpreter` | The service meant for reading OpenStreetMap data. The public servers need no key but are often at capacity and can take tens of seconds or refuse requests. For dependable answers run your own Overpass server (for example the `wiktorn/overpass-api` container loaded with a regional extract) or use a commercial provider, and point `DRONE_OVERPASS_URL` at it. |
+| `osm-api` | The `map` call of the main OpenStreetMap API at `DRONE_OSM_API_URL`, by default `https://api.openstreetmap.org/api/0.6`, for a 50 m box | Answers in well under a second, but the API is meant mainly for editing. Use it only for occasional, light use such as demonstrations, within the [API usage policy](https://operations.osmfoundation.org/policies/api/). |
+| `off` | None | Operators draw shapes by hand. |
+
+OpenStreetMap data is © OpenStreetMap contributors under the Open Database License. The interface shows that attribution whenever a looked-up outline is on the map.
+
 For building-aware planning, set `DRONE_SITE_MODEL` to an independent JSON file. Its schema is:
 
 ```json
@@ -111,13 +125,14 @@ uv run drone-traj serve --only planner --planner-port 8081
 uv run drone-traj serve --only bff --port 8080 --planner-url http://127.0.0.1:8081
 ```
 
-The planner reads `DRONE_SITE_MODEL` and `DRONE_ALLOW_FREE_SPACE`. The BFF reads the map settings, `DRONE_PLANNER_URL` when it is not given `--planner-url` (default `http://127.0.0.1:8081`) and `DRONE_STATIC_DIR` (default: the UI bundled in the `drone_traj` package). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
+The planner reads `DRONE_SITE_MODEL` and `DRONE_ALLOW_FREE_SPACE`. The BFF reads the map settings, `DRONE_BUILDING_LOOKUP`, `DRONE_OVERPASS_URL`, `DRONE_OSM_API_URL`, `DRONE_PLANNER_URL` when it is not given `--planner-url` (default `http://127.0.0.1:8081`) and `DRONE_STATIC_DIR` (default: the UI bundled in the `drone_traj` package). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
 
 Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs internet access and eligible credentials. A failed provider load is shown as a map error; there is no substitute fake city or ellipsoid workflow. The loading deadline is 30 seconds, and unsupported depth picking produces a browser error rather than silently accepting sky clicks. Reload after correcting access settings.
 
 ## Developer contract
 
-- `GET /api/map-config` (BFF only) returns the selected browser credential and initial camera settings. Do not log this response.
+- `GET /api/map-config` (BFF only) returns the selected browser credential, initial camera settings and whether the building lookup is on (`building_lookup`). Do not log this response.
+- `GET /api/building-outline?latitude=…&longitude=…` (BFF only) returns the OpenStreetMap building at or nearest to a point: `id`, `name`, `outline` (longitude–latitude pairs, not closed), `height`, `min_height` and `levels` when tagged, and `attribution`. It answers 404 when no building is mapped within 25 m, 503 when the lookup is off or the source is busy, and 502 or 504 when the server cannot be reached.
 - `POST /api/inspection/plan` plans an inspection; see [Inspection planning](INSPECTION.md) for the request and response.
 - `POST /api/mission/plan` (point-to-point, kept for research use) accepts `{ "takeoff": { "longitude": ..., "latitude": ..., "height": ... }, "landing": { ... } }`. It returns the exact ENU `origin`, time-stamped reference samples, waypoints, distance, duration, geometry coverage and site label. Planning is stateless; the same request yields the same route.
 
