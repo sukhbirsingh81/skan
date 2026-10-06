@@ -72,6 +72,7 @@
   // Playback of the planned flight.
   let time = $state(0);
   let playing = $state(false);
+  let cameraOpen = $state(true);
   let speed = $state(2);
   let frame = 0;
   let last = 0;
@@ -308,9 +309,41 @@
   {/if}
 
   {#if mission.plan && config}
-    {#key mission.plan}
-      <CameraView {config} plan={mission.plan} {pose} {capturing} {caption} />
-    {/key}
+    {#if cameraOpen}
+      {#key mission.plan}
+        <CameraView
+          {config}
+          plan={mission.plan}
+          {pose}
+          {capturing}
+          {caption}
+          onClose={() => (cameraOpen = false)}
+        />
+      {/key}
+    {:else}
+      <button class="camera-pill glass" onclick={() => (cameraOpen = true)}>
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <rect
+            x="2"
+            y="5"
+            width="12"
+            height="10"
+            rx="2.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          />
+          <path
+            d="M14 9l4-2.5v7L14 11"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Drone camera
+      </button>
+    {/if}
     <PlaybackBar
       {time}
       duration={mission.plan.duration}
@@ -353,6 +386,21 @@
     height: 44px;
     padding: 0 16px 0 8px;
     border-radius: 22px;
+  }
+  .camera-pill {
+    position: absolute;
+    top: 76px;
+    left: 16px;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px 0 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
   }
   .product {
     padding-left: 12px;

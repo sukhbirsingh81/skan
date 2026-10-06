@@ -4,19 +4,24 @@
   import type { CameraViewController, MapConfig } from './cesium';
   import type { InspectionPlan, PoseSample } from './inspection';
 
-  /** The simulated drone camera, as a picture-in-picture window over the map. */
+  /**
+   * The simulated drone camera, as a picture-in-picture window over the map.
+   * It runs a second viewer that streams its own tiles; closing it releases them.
+   */
   let {
     config,
     plan,
     pose,
     capturing,
     caption,
+    onClose,
   }: {
     config: MapConfig;
     plan: InspectionPlan;
     pose: PoseSample | null;
     capturing: boolean;
     caption: string;
+    onClose: () => void;
   } = $props();
   let element: HTMLDivElement;
   let controller = $state<CameraViewController | null>(null);
@@ -62,6 +67,17 @@
           stroke-width="1.8"
           stroke-linecap="round"
           stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+    <button class="icon-button" aria-label="Close the drone camera" onclick={onClose}>
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+        <path
+          d="M3.5 3.5l9 9M12.5 3.5l-9 9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
         />
       </svg>
     </button>

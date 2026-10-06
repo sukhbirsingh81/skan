@@ -79,6 +79,10 @@ function fixture() {
       },
     },
     screenSpaceCameraController: { enableInputs: true },
+    fog: { enabled: true },
+    moon: { show: true },
+    sun: { show: true },
+    postProcessStages: { fxaa: { enabled: false } },
     requestRender() {},
     async sampleHeightMostDetailed(points) {
       return points.map((point) => ({ ...point, height: 512 }));
@@ -254,6 +258,16 @@ test('only a rendered Google surface accepts endpoint selections', async () => {
   assert.equal(calls.options.geocoder, false);
   assert.equal(calls.tileOptions[0].key, config.google_api_key);
   assert.equal(calls.tileOptions[1].showCreditsOnScreen, true);
+  // Lighter rendering: default tile detail, bounded cache, no unused sky content.
+  assert.equal(calls.tileOptions[1].maximumScreenSpaceError, 16);
+  assert.equal(calls.tileOptions[1].cacheBytes, 384 * 2 ** 20);
+  assert.equal(calls.options.skyBox, false);
+  assert.equal(calls.options.msaaSamples, 1);
+  assert.equal(calls.options.requestRenderMode, true);
+  assert.deepEqual(
+    [scene.fog.enabled, scene.moon.show, scene.sun.show, scene.postProcessStages.fxaa.enabled],
+    [false, false, false, true],
+  );
   const pixel = { hit: { primitive: tile }, world: new Vector(Math.PI / 4, -Math.PI / 6, 555) };
   const click = () => calls.click({ position: pixel });
   map.setPicking(true);
@@ -452,7 +466,9 @@ test('the camera view follows the pose with Cesium heading and the planned lens'
   assert.equal(first.orientation.heading, 0, 'east-relative 90° is north');
   assert.ok(Math.abs(first.orientation.pitch - (-20 * Math.PI) / 180) < 1e-12);
   assert.ok(Math.abs(first.fov - (84 * Math.PI) / 180) < 1e-12);
-  assert.equal(calls.tileOptions[1].maximumScreenSpaceError, 8);
+  assert.equal(calls.tileOptions[1].maximumScreenSpaceError, 24);
+  assert.equal(calls.tileOptions[1].cacheBytes, 128 * 2 ** 20);
+  assert.equal(calls.tileOptions[1].preloadWhenHidden, false);
   Object.assign(scene.canvas, { clientWidth: 300, clientHeight: 400 });
   view.setPose(plan, plan.reference[0]);
   assert.ok(Math.abs(calls.views.at(-1).fov - (68 * Math.PI) / 180) < 1e-12, 'portrait pane');

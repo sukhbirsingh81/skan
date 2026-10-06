@@ -131,8 +131,17 @@ export function localToWorld(C: any, origin: GeoPoint, value: Vec3): any {
   return C.Matrix4.multiplyByPoint(frame, new C.Cartesian3(...value), new C.Cartesian3());
 }
 
+/*
+ * Lightness. The photorealistic tiles are the only scene content, so there is no
+ * globe, base imagery, star box or moon, and frames are drawn only when something
+ * changes (request render mode). Tiles are refined to Cesium's default screen-space
+ * error, not a sharper one, and FXAA replaces 4x MSAA. Each viewer keeps a bounded
+ * tile cache.
+ */
 const VIEWER_OPTIONS = {
   globe: false,
+  skyBox: false,
+  msaaSamples: 1,
   baseLayer: false,
   geocoder: false,
   animation: false,
@@ -149,14 +158,38 @@ const VIEWER_OPTIONS = {
   maximumRenderTimeChange: Infinity,
 };
 
-function googleTileset(C: any, config: MapConfig, maximumScreenSpaceError: number) {
+/** Tile detail and memory for the main map and for the small camera view. */
+export const TILE_BUDGETS = {
+  map: { maximumScreenSpaceError: 16, cacheBytes: 384 * 2 ** 20 },
+  camera: { maximumScreenSpaceError: 24, cacheBytes: 128 * 2 ** 20 },
+} as const;
+
+function googleTileset(C: any, config: MapConfig, budget: keyof typeof TILE_BUDGETS) {
+  const { maximumScreenSpaceError, cacheBytes } = TILE_BUDGETS[budget];
   return C.createGooglePhotorealistic3DTileset(
     {
       onlyUsingWithGoogleGeocoder: true,
       ...(config.provider === 'google' ? { key: config.google_api_key } : {}),
     },
-    { showCreditsOnScreen: true, maximumScreenSpaceError },
+    {
+      showCreditsOnScreen: true,
+      maximumScreenSpaceError,
+      cacheBytes,
+      maximumCacheOverflowBytes: cacheBytes / 4,
+      // Coarser tiles at the edges of the view and in the distance, none while hidden.
+      foveatedScreenSpaceError: true,
+      dynamicScreenSpaceError: true,
+      preloadWhenHidden: false,
+    },
   );
+}
+
+/** Turns off scene features the map does not use. */
+function lighten(scene: any) {
+  if (scene.fog) scene.fog.enabled = false;
+  if (scene.moon) scene.moon.show = false;
+  if (scene.sun) scene.sun.show = false;
+  if (scene.postProcessStages?.fxaa) scene.postProcessStages.fxaa.enabled = true;
 }
 
 export const COVERAGE_COLORS: Record<CoverageLevel, string> = {
@@ -299,6 +332,7 @@ export async function createMissionMap(
     if (config.provider === 'cesium-ion') C.Ion.defaultAccessToken = config.ion_token;
     failure = 'The 3D map renderer could not start. Check WebGL support and reload.';
     viewer = new C.Viewer(element, VIEWER_OPTIONS);
+    lighten(viewer.scene);
     if (!viewer.scene.pickPositionSupported) {
       failure =
         'This browser cannot select 3D surfaces. Open the map in a browser with WebGL depth support.';
@@ -312,7 +346,7 @@ export async function createMissionMap(
             geocodeProviderType: C.IonGeocodeProviderType.GOOGLE,
           });
     failure = accessError;
-    const load = googleTileset(C, config, 8).then((loaded: any) => {
+    const load = googleTileset(C, config, 'map').then((loaded: any) => {
       if (disposed) {
         loaded.destroy();
         return;
@@ -676,8 +710,9 @@ export async function createCameraView(
     if (disposed || options.signal?.aborted) throw new Error();
     if (config.provider === 'cesium-ion') C.Ion.defaultAccessToken = config.ion_token;
     viewer = new C.Viewer(element, VIEWER_OPTIONS);
+    lighten(viewer.scene);
     viewer.scene.screenSpaceCameraController.enableInputs = false;
-    const tileset = await googleTileset(C, config, 8);
+    const tileset = await googleTileset(C, config, 'camera');
     if (disposed) {
       tileset.destroy();
       throw new Error();
