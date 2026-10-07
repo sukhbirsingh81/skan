@@ -1,38 +1,36 @@
 /**
  * Operator workflow for an inspection mission, as a pure state machine.
  *
- * The control centre walks through it one step at a time: mark the ground, then
- * the top of the structure, shape its footprint, choose the surfaces and camera,
- * place takeoff and landing, then plan and play the flight. Only one map
- * selection is active at a time (`selecting`).
+ * The control centre walks through it one step at a time: mark the ground, shape
+ * the structure from blocks, choose the surfaces and camera, place takeoff and
+ * landing, then plan and play the flight. Only one map selection is active at a
+ * time (`selecting`).
  *
  * Every edit increments `version` and clears the plan, so late planner replies
  * for an older request are ignored.
  */
-import { fromLocal, imageFootprint, stationCount, toLocal, traceFootprint } from './geo';
+import { imageFootprint, stationCount, toLocal, traceFootprint } from './geo';
+import {
+  ALL_FACES,
+  BLOCK_LIMITS,
+  SIDES,
+  alignRectangle,
+  blockBounds,
+  clampBlock,
+  exposedRegions,
+  isExposed,
+  outlineToRectangles,
+  rotateFromEnu,
+  subtract,
+  wrapDegrees,
+} from './shape';
+import type { Block, Face, GeoPoint, Rectangle, Structure } from './shape';
 import type { Vec3 } from './types';
 
-export interface GeoPoint {
-  longitude: number;
-  latitude: number;
-  height: number;
-}
-
-export type Face = 'front' | 'right' | 'back' | 'left' | 'roof';
-export const SIDES: Face[] = ['front', 'right', 'back', 'left'];
-export const ALL_FACES: Face[] = [...SIDES, 'roof'];
-
-/** The marked structure: a box standing on `center`, which carries the base height. */
-export interface TargetBox {
-  center: GeoPoint;
-  width: number;
-  depth: number;
-  height: number;
-  rotation: number;
-}
+export { ALL_FACES, SIDES };
+export type { Block, Face, GeoPoint, Structure };
 
 export interface InspectionSettings {
-  faces: Face[];
   /** Distance from each surface to the camera, in metres. */
   standoff: number;
   /** Fraction shared by neighbouring images. */
@@ -63,11 +61,14 @@ export interface Viewpoint {
   heading: number;
   pitch: number;
   face: Face;
+  /** Index of the block in the request. */
+  block?: number;
   capture_time: number;
 }
 
 export interface FaceCoverage {
   face: Face;
+  block?: number;
   fraction: number;
   origin: Vec3;
   u: Vec3;
@@ -77,6 +78,8 @@ export interface FaceCoverage {
   columns: number;
   rows: number;
   views: number[];
+  /** Cells inside another block, which are not counted. */
+  hidden?: boolean[];
 }
 
 export interface InspectionPlan {
@@ -84,7 +87,7 @@ export interface InspectionPlan {
   geometry: 'free_space' | 'site_model';
   site_label: string;
   camera: { horizontal_fov: number; vertical_fov: number; aspect: number };
-  settings: { standoff: number; overlap: number; dwell: number; faces: Face[] };
+  settings: { standoff: number; overlap: number; dwell: number };
   viewpoints: Viewpoint[];
   skipped_viewpoints: number;
   reference: PoseSample[];
@@ -94,8 +97,13 @@ export interface InspectionPlan {
   coverage: { fraction: number; faces: FaceCoverage[] };
 }
 
-/** Map selections: ground, top, footprint corners, takeoff and landing. */
-export type Pick = 'base' | 'roof' | 'corner' | 'takeoff' | 'landing';
+/**
+ * Map selections. `building` looks up the tapped building's outline; `box` and
+ * `cut` take three taps (two ends of one wall, then the opposite wall);
+ * `outline` takes corners until the first one is tapped again.
+ */
+export type Pick = 'base' | 'building' | 'box' | 'outline' | 'cut' | 'takeoff' | 'landing';
+export type Tool = 'building' | 'box' | 'outline' | 'cut';
 export type Stage = 'editing' | 'planning' | 'planned' | 'error';
 
 export interface InspectionState {
@@ -103,9 +111,16 @@ export interface InspectionState {
   readonly version: number;
   readonly selecting: Pick | null;
   readonly base: GeoPoint | null;
-  readonly target: TargetBox | null;
-  /** Corners traced so far while `selecting` is `corner`. */
+  readonly structure: Structure | null;
+  /** The block being edited; selecting one does not change the plan. */
+  readonly selected: string | null;
+  readonly nextBlock: number;
+  /** Points tapped so far for a box, an outline or a cut. */
   readonly corners: GeoPoint[];
+  /** Whether a building outline is being looked up. */
+  readonly lookingUp: boolean;
+  /** Data source credit for the current shape, when it came from a lookup. */
+  readonly credit: string;
   readonly takeoff: GeoPoint | null;
   readonly landing: GeoPoint | null;
   readonly landAtTakeoff: boolean;
@@ -118,8 +133,9 @@ export interface InspectionState {
 
 /** Input ranges, matching the planner's validation. */
 export const LIMITS = {
-  size: { min: 1, max: 150 },
-  height: { min: 1, max: 120 },
+  size: BLOCK_LIMITS.size,
+  height: BLOCK_LIMITS.height,
+  base: BLOCK_LIMITS.base,
   rotation: { min: -180, max: 180 },
   standoff: { min: 3, max: 40 },
   overlap: { min: 0, max: 0.9 },
@@ -131,7 +147,6 @@ export const LIMITS = {
 } as const;
 
 export const DEFAULT_SETTINGS: InspectionSettings = {
-  faces: [...ALL_FACES],
   standoff: 10,
   overlap: 0.7,
   horizontal_fov: 84,
@@ -140,7 +155,12 @@ export const DEFAULT_SETTINGS: InspectionSettings = {
   min_height: 2,
   image_width: 5280,
 };
-export const DEFAULT_FOOTPRINT = 15;
+/** Most photos the planner accepts in one inspection. */
+export const MAX_PHOTOS = 400;
+/** Height given to a shape whose taps were not on its roof. */
+export const DEFAULT_HEIGHT = 10;
+/** Tapping within this distance of the first outline corner closes the outline, in metres. */
+export const CLOSE_DISTANCE = 2;
 
 export function createInspection(): InspectionState {
   return {
@@ -148,12 +168,16 @@ export function createInspection(): InspectionState {
     version: 0,
     selecting: 'base',
     base: null,
-    target: null,
+    structure: null,
+    selected: null,
+    nextBlock: 1,
     corners: [],
+    lookingUp: false,
+    credit: '',
     takeoff: null,
     landing: null,
     landAtTakeoff: true,
-    settings: { ...DEFAULT_SETTINGS, faces: [...ALL_FACES] },
+    settings: { ...DEFAULT_SETTINGS },
     plan: null,
     error: '',
     notice: '',
@@ -170,7 +194,6 @@ const busy = (state: InspectionState) => state.stage === 'planning';
 function invalidate(state: InspectionState, changes: Partial<InspectionState>): InspectionState {
   return {
     ...state,
-    selecting: state.selecting,
     ...changes,
     stage: 'editing',
     plan: null,
@@ -180,10 +203,18 @@ function invalidate(state: InspectionState, changes: Partial<InspectionState>): 
   };
 }
 
+const notice = (state: InspectionState, text: string, changes: Partial<InspectionState> = {}) => ({
+  ...state,
+  ...changes,
+  notice: text,
+});
+
 /** Make `pick` the one active map selection. Nothing changes until a point is chosen. */
 export function beginPick(state: InspectionState, pick: Pick): InspectionState {
-  if (busy(state)) return state;
-  if ((pick === 'roof' && !state.base) || (pick === 'corner' && !state.target)) return state;
+  if (busy(state) || state.lookingUp) return state;
+  const needsGround = pick === 'building' || pick === 'box' || pick === 'outline';
+  if ((needsGround && !state.base) || (pick === 'cut' && !state.structure?.blocks.length))
+    return state;
   return { ...state, selecting: pick, corners: [], notice: '' };
 }
 
@@ -195,80 +226,138 @@ export function cancelPick(state: InspectionState): InspectionState {
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const finite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
 
+/** Height of a shape from its taps: the highest tap, when it is clearly above the ground. */
+function tappedHeight(state: InspectionState, corners: GeoPoint[], ground: number): number {
+  const top = Math.max(...corners.map((point) => point.height)) - ground;
+  if (top >= 2) return clamp(top, LIMITS.height.min, LIMITS.height.max);
+  const current = state.structure?.blocks.find((block) => block.id === state.selected);
+  return current ? current.base + current.height : DEFAULT_HEIGHT;
+}
+
+/**
+ * Adds footprint rectangles to the structure, standing on the ground, with the
+ * given heights. Starts a structure in the given frame when there is none.
+ */
+export function addRectangles(
+  state: InspectionState,
+  frame: { center: GeoPoint; rotation: number },
+  rectangles: Rectangle[],
+  heights: number[],
+  credit = '',
+): InspectionState {
+  if (busy(state)) return state;
+  const existing = state.structure?.blocks ?? [];
+  if (!rectangles.length || existing.length + rectangles.length > BLOCK_LIMITS.count)
+    return notice(state, `A structure can have at most ${BLOCK_LIMITS.count} blocks.`, {
+      corners: [],
+      lookingUp: false,
+    });
+  let next = state.nextBlock;
+  const blocks = rectangles.map((rectangle, i) =>
+    clampBlock({
+      id: `b${next++}`,
+      ...rectangle,
+      base: 0,
+      height: heights[i] ?? DEFAULT_HEIGHT,
+      faces: [...ALL_FACES],
+    }),
+  );
+  const structure: Structure = state.structure
+    ? { ...state.structure, blocks: [...existing, ...blocks] }
+    : { center: frame.center, rotation: wrapDegrees(frame.rotation), blocks };
+  return invalidate(state, {
+    structure,
+    selected: blocks[0].id,
+    nextBlock: next,
+    corners: [],
+    selecting: null,
+    lookingUp: false,
+    credit: credit || state.credit,
+  });
+}
+
+function traced(state: InspectionState, corners: GeoPoint[]): Rectangle | string {
+  const [a, b, c] = corners;
+  const shape = traceFootprint(a, b, c);
+  if (shape.width < LIMITS.size.min || shape.depth < LIMITS.size.min)
+    return 'Those points are too close together. Start again from the first corner.';
+  if (shape.width > LIMITS.size.max || shape.depth > LIMITS.size.max)
+    return 'Each wall can be at most 150 m long. Start again from the first corner.';
+  if (!state.structure) return { x: 0, y: 0, width: shape.width, depth: shape.depth };
+  return alignRectangle(state.structure, shape.center, shape.width, shape.depth, shape.rotation);
+}
+
+/** Finishes the outline being tapped and turns it into blocks. */
+export function finishOutline(state: InspectionState): InspectionState {
+  if (state.selecting !== 'outline' || !state.base) return state;
+  if (state.corners.length < 3) return notice(state, 'Tap at least three corners.');
+  const room = BLOCK_LIMITS.count - (state.structure?.blocks.length ?? 0);
+  const { center, rotation, rectangles } = outlineToRectangles(
+    state.corners,
+    state.base,
+    state.structure,
+    room,
+  );
+  const height = tappedHeight(state, state.corners, state.base.height);
+  return addRectangles(
+    state,
+    { center, rotation },
+    rectangles,
+    rectangles.map(() => height),
+  );
+}
+
 export function selectPoint(state: InspectionState, point: GeoPoint): InspectionState {
   if (!state.selecting || busy(state) || !isGeoPoint(point)) return state;
   const at = { ...point };
   switch (state.selecting) {
     case 'base': {
-      // Moving the ground keeps a marked box's top where it was.
-      const old = state.target;
-      const target = old && {
+      // Moving the ground keeps the structure's tops where they were.
+      const old = state.structure;
+      const delta = old ? old.center.height - at.height : 0;
+      const structure = old && {
         ...old,
         center: { ...old.center, height: at.height },
-        height: clamp(
-          old.center.height + old.height - at.height,
-          LIMITS.height.min,
-          LIMITS.height.max,
+        blocks: old.blocks.map((block) =>
+          clampBlock(
+            block.base === 0
+              ? { ...block, height: block.height + delta }
+              : { ...block, base: block.base + delta },
+          ),
         ),
       };
-      return invalidate(state, { base: at, target, selecting: old ? null : 'roof' });
+      return invalidate(state, { base: at, structure, selecting: null });
     }
-    case 'roof': {
-      const base = state.base;
-      if (!base) return state;
-      const height = at.height - base.height;
-      if (height < LIMITS.height.min)
-        return {
-          ...state,
-          notice: 'Tap the top of the structure. It must be at least 1 m above the ground.',
-        };
-      if (height > LIMITS.height.max)
-        return {
-          ...state,
-          notice: 'That point is more than 120 m above the ground. Tap the top of the structure.',
-        };
-      const previous = state.target;
-      return invalidate(state, {
-        target: {
-          center: { longitude: at.longitude, latitude: at.latitude, height: base.height },
-          width: previous?.width ?? DEFAULT_FOOTPRINT,
-          depth: previous?.depth ?? DEFAULT_FOOTPRINT,
-          height,
-          rotation: previous?.rotation ?? 0,
-        },
-        selecting: null,
-      });
-    }
-    case 'corner': {
-      const target = state.target;
-      if (!target) return state;
+    case 'building':
+      // The workspace looks the building up; see `beginLookup`.
+      return state;
+    case 'box':
+    case 'cut': {
       const corners = [...state.corners, at];
       if (corners.length < 3) return { ...state, corners, notice: '' };
-      const [a, b, c] = corners;
-      const shape = traceFootprint(a, b, c);
-      if (shape.width < LIMITS.size.min || shape.depth < LIMITS.size.min)
-        return {
-          ...state,
-          corners: [],
-          notice: 'Those corners are too close together. Start again from the first corner.',
+      const rectangle = traced(state, corners);
+      if (typeof rectangle === 'string') return notice(state, rectangle, { corners: [] });
+      if (state.selecting === 'box') {
+        const height = tappedHeight(state, corners, state.base?.height ?? at.height);
+        const frame = {
+          center: {
+            ...traceFootprint(corners[0], corners[1], corners[2]).center,
+            height: state.base?.height ?? at.height,
+          },
+          rotation: traceFootprint(corners[0], corners[1], corners[2]).rotation,
         };
-      if (shape.width > LIMITS.size.max || shape.depth > LIMITS.size.max)
-        return {
-          ...state,
-          corners: [],
-          notice: 'Each wall can be at most 150 m long. Start again from the first corner.',
-        };
-      return invalidate(state, {
-        target: {
-          ...target,
-          center: { ...shape.center, height: target.center.height },
-          width: shape.width,
-          depth: shape.depth,
-          rotation: shape.rotation,
-        },
-        corners: [],
-        selecting: null,
-      });
+        return addRectangles(state, frame, [rectangle], [height]);
+      }
+      return cutStructure(state, rectangle);
+    }
+    case 'outline': {
+      const first = state.corners[0];
+      if (state.corners.length >= 3 && first) {
+        const [east, north] = toLocal(first, at);
+        if (Math.hypot(east, north) <= CLOSE_DISTANCE) return finishOutline(state);
+      }
+      if (state.corners.length >= 64) return finishOutline(state);
+      return { ...state, corners: [...state.corners, at], notice: '' };
     }
     case 'takeoff':
       return invalidate(state, {
@@ -281,6 +370,212 @@ export function selectPoint(state: InspectionState, point: GeoPoint): Inspection
   }
 }
 
+/** Removes a footprint rectangle, through the full height, from every block. */
+function cutStructure(state: InspectionState, rectangle: Rectangle): InspectionState {
+  const structure = state.structure;
+  if (!structure) return state;
+  const cutter = {
+    min: [rectangle.x - rectangle.width / 2, rectangle.y - rectangle.depth / 2, -1] as Vec3,
+    max: [rectangle.x + rectangle.width / 2, rectangle.y + rectangle.depth / 2, 1000] as Vec3,
+  };
+  let next = state.nextBlock;
+  let changed = false;
+  const blocks: Block[] = [];
+  for (const block of structure.blocks) {
+    const pieces = subtract(block, cutter);
+    if (pieces.length === 1 && pieces[0] === block) {
+      blocks.push(block);
+      continue;
+    }
+    changed = true;
+    for (const piece of pieces) blocks.push(clampBlock({ ...piece, id: `b${next++}` }));
+  }
+  if (!changed) return notice(state, 'That cut misses the structure. Try again.', { corners: [] });
+  if (blocks.length > BLOCK_LIMITS.count)
+    return notice(state, `The cut would need more than ${BLOCK_LIMITS.count} blocks.`, {
+      corners: [],
+    });
+  if (!blocks.length)
+    return notice(state, 'That cut would remove the whole structure. Delete it instead.', {
+      corners: [],
+    });
+  return invalidate(state, {
+    structure: { ...structure, blocks },
+    selected: blocks.some((block) => block.id === state.selected) ? state.selected : blocks[0].id,
+    nextBlock: next,
+    corners: [],
+    selecting: null,
+  });
+}
+
+/** Marks a building lookup as running; the selection stays on the building tool. */
+export function beginLookup(state: InspectionState): InspectionState {
+  if (state.selecting !== 'building' || busy(state)) return state;
+  return { ...state, lookingUp: true, notice: '' };
+}
+
+/** Ends a lookup that found nothing usable, with an explanation. */
+export function failLookup(state: InspectionState, message: string): InspectionState {
+  if (!state.lookingUp) return state;
+  return { ...state, lookingUp: false, notice: message };
+}
+
+/** Make a block the one being edited. Does not affect the plan. */
+export function selectBlock(state: InspectionState, id: string | null): InspectionState {
+  if (id === state.selected) return state;
+  if (id !== null && !state.structure?.blocks.some((block) => block.id === id)) return state;
+  return { ...state, selected: id };
+}
+
+function changeBlocks(
+  state: InspectionState,
+  change: (blocks: Block[]) => Block[],
+  extra: Partial<InspectionState> = {},
+): InspectionState {
+  const structure = state.structure;
+  if (!structure || busy(state)) return state;
+  const blocks = change(structure.blocks);
+  if (!blocks.length)
+    return invalidate(state, { structure: null, selected: null, credit: '', ...extra });
+  return invalidate(state, { structure: { ...structure, blocks }, ...extra });
+}
+
+type Measure = 'x' | 'y' | 'width' | 'depth' | 'base' | 'height';
+export type BlockPatch = Partial<Record<Measure, number>>;
+
+/** Adjust one block. Values are clamped to the supported ranges. */
+export function updateBlock(
+  state: InspectionState,
+  id: string,
+  patch: BlockPatch,
+): InspectionState {
+  return changeBlocks(state, (blocks) =>
+    blocks.map((block) => {
+      if (block.id !== id) return block;
+      const merged = { ...block };
+      for (const [key, value] of Object.entries(patch) as [Measure, number][])
+        merged[key] = finite(value, block[key]);
+      // A taller block grows up to the ceiling rather than sinking.
+      if (patch.height !== undefined)
+        merged.height = Math.min(merged.height, BLOCK_LIMITS.top - merged.base);
+      return clampBlock(merged);
+    }),
+  );
+}
+
+/** Move one block `east` and `north` metres on the map. */
+export function nudgeBlock(
+  state: InspectionState,
+  id: string,
+  east: number,
+  north: number,
+): InspectionState {
+  const block = state.structure?.blocks.find((b) => b.id === id);
+  if (!block || !state.structure || !Number.isFinite(east) || !Number.isFinite(north)) return state;
+  const [dx, dy] = rotateFromEnu(state.structure.rotation, east, north);
+  return updateBlock(state, id, { x: block.x + dx, y: block.y + dy });
+}
+
+/** Turn the whole structure about its origin. */
+export function rotateStructure(state: InspectionState, rotation: number): InspectionState {
+  const structure = state.structure;
+  if (!structure || busy(state) || !Number.isFinite(rotation)) return state;
+  return invalidate(state, { structure: { ...structure, rotation: wrapDegrees(rotation) } });
+}
+
+/** Adds a block on top of one, smaller, so a setback or a roof structure can be shaped. */
+export function stackBlock(state: InspectionState, id: string): InspectionState {
+  const below = state.structure?.blocks.find((block) => block.id === id);
+  if (!below) return state;
+  const base = below.base + below.height;
+  if (base > LIMITS.base.max)
+    return notice(state, 'There is no room above this block below 120 m.');
+  if ((state.structure?.blocks.length ?? 0) >= BLOCK_LIMITS.count)
+    return notice(state, `A structure can have at most ${BLOCK_LIMITS.count} blocks.`);
+  const block = clampBlock({
+    ...below,
+    id: `b${state.nextBlock}`,
+    width: Math.max(LIMITS.size.min, below.width * 0.6),
+    depth: Math.max(LIMITS.size.min, below.depth * 0.6),
+    base,
+    height: Math.min(DEFAULT_HEIGHT / 2, BLOCK_LIMITS.top - base),
+  });
+  return changeBlocks(state, (blocks) => [...blocks, block], {
+    selected: block.id,
+    nextBlock: state.nextBlock + 1,
+  });
+}
+
+/** Copies a block and places the copy right beside it. */
+export function duplicateBlock(state: InspectionState, id: string): InspectionState {
+  const source = state.structure?.blocks.find((block) => block.id === id);
+  if (!source) return state;
+  if ((state.structure?.blocks.length ?? 0) >= BLOCK_LIMITS.count)
+    return notice(state, `A structure can have at most ${BLOCK_LIMITS.count} blocks.`);
+  const block = clampBlock({ ...source, id: `b${state.nextBlock}`, x: source.x + source.width });
+  return changeBlocks(state, (blocks) => [...blocks, block], {
+    selected: block.id,
+    nextBlock: state.nextBlock + 1,
+  });
+}
+
+export function deleteBlock(state: InspectionState, id: string): InspectionState {
+  const blocks = state.structure?.blocks ?? [];
+  const index = blocks.findIndex((block) => block.id === id);
+  if (index < 0) return state;
+  const rest = blocks.filter((block) => block.id !== id);
+  return changeBlocks(state, () => rest, {
+    selected: rest[Math.min(index, rest.length - 1)]?.id ?? null,
+  });
+}
+
+/** Removes every block, to start the shape again. */
+export function clearStructure(state: InspectionState): InspectionState {
+  if (!state.structure || busy(state)) return state;
+  return invalidate(state, { structure: null, selected: null, credit: '' });
+}
+
+/** Include or skip one face of one block. */
+export function toggleSurface(state: InspectionState, id: string, face: Face): InspectionState {
+  return changeBlocks(state, (blocks) =>
+    blocks.map((block) =>
+      block.id !== id
+        ? block
+        : {
+            ...block,
+            faces: block.faces.includes(face)
+              ? block.faces.filter((f) => f !== face)
+              : ALL_FACES.filter((f) => f === face || block.faces.includes(f)),
+          },
+    ),
+  );
+}
+
+export type SurfaceSet = 'all' | 'walls' | 'roofs' | 'none';
+
+/** Sets the surfaces of every block at once. */
+export function setSurfaces(state: InspectionState, set: SurfaceSet): InspectionState {
+  const faces: Record<SurfaceSet, Face[]> = {
+    all: [...ALL_FACES],
+    walls: [...SIDES],
+    roofs: ['roof'],
+    none: [],
+  };
+  return changeBlocks(state, (blocks) => blocks.map((block) => ({ ...block, faces: faces[set] })));
+}
+
+/** Every selected surface that is at least partly outside the structure. */
+export function selectedSurfaces(
+  structure: Structure | null,
+): { block: Block; index: number; face: Face }[] {
+  if (!structure) return [];
+  return structure.blocks.flatMap((block, index) =>
+    block.faces
+      .filter((face) => isExposed(structure.blocks, index, face))
+      .map((face) => ({ block, index, face })),
+  );
+}
+
 /** Land where the drone took off, or choose a separate landing point. */
 export function setLandAtTakeoff(state: InspectionState, enabled: boolean): InspectionState {
   if (busy(state) || enabled === state.landAtTakeoff) return state;
@@ -289,39 +584,6 @@ export function setLandAtTakeoff(state: InspectionState, enabled: boolean): Insp
     landing: enabled ? state.takeoff : null,
     selecting: enabled ? null : state.takeoff ? 'landing' : state.selecting,
   });
-}
-
-/** Adjust the marked box. Values are clamped to the supported ranges. */
-export function updateTarget(
-  state: InspectionState,
-  patch: Partial<Omit<TargetBox, 'center'>>,
-): InspectionState {
-  const old = state.target;
-  if (!old || busy(state)) return state;
-  const merged = { ...old, ...patch };
-  const rotation = finite(merged.rotation, old.rotation);
-  const target: TargetBox = {
-    center: old.center,
-    width: clamp(finite(merged.width, old.width), LIMITS.size.min, LIMITS.size.max),
-    depth: clamp(finite(merged.depth, old.depth), LIMITS.size.min, LIMITS.size.max),
-    height: clamp(finite(merged.height, old.height), LIMITS.height.min, LIMITS.height.max),
-    // Wrap rather than clamp, so turning past ±180° keeps going.
-    rotation: ((((rotation + 180) % 360) + 360) % 360) - 180,
-  };
-  return invalidate(state, { target });
-}
-
-/** Move the box `east` and `north` metres. */
-export function nudgeTarget(state: InspectionState, east: number, north: number): InspectionState {
-  const old = state.target;
-  if (!old || busy(state) || !Number.isFinite(east) || !Number.isFinite(north)) return state;
-  const moved = fromLocal(old.center, east, north);
-  return invalidate(state, { target: { ...old, center: { ...old.center, ...moved } } });
-}
-
-/** How far the box centre has moved from where its top was tapped, in metres east and north. */
-export function offsetFrom(origin: GeoPoint, point: GeoPoint): [number, number] {
-  return toLocal(origin, point);
 }
 
 export function updateSettings(
@@ -336,9 +598,7 @@ export function updateSettings(
       LIMITS[key].min,
       LIMITS[key].max,
     );
-  const chosen = new Set(merged.faces);
   const settings: InspectionSettings = {
-    faces: ALL_FACES.filter((face) => chosen.has(face)),
     standoff: bounded('standoff'),
     overlap: bounded('overlap'),
     horizontal_fov: bounded('horizontal_fov'),
@@ -350,32 +610,37 @@ export function updateSettings(
   return invalidate(state, { settings });
 }
 
-export function toggleFace(state: InspectionState, face: Face): InspectionState {
-  const faces = state.settings.faces;
-  return updateSettings(state, {
-    faces: faces.includes(face) ? faces.filter((f) => f !== face) : [...faces, face],
-  });
-}
-
 export function canPlan(state: InspectionState): boolean {
   return (
     (state.stage === 'editing' || state.stage === 'error') &&
-    !!state.target &&
+    selectedSurfaces(state.structure).length > 0 &&
     isGeoPoint(state.takeoff) &&
-    isGeoPoint(state.landing) &&
-    state.settings.faces.length > 0
+    isGeoPoint(state.landing)
   );
 }
 
 /** The planner request for the current selections. */
 export function inspectionRequest(state: InspectionState) {
-  if (!state.target || !state.takeoff || !state.landing) return null;
-  const { standoff, overlap, faces, min_height, dwell, horizontal_fov, aspect } = state.settings;
+  const structure = state.structure;
+  if (!structure || !state.takeoff || !state.landing) return null;
+  const { standoff, overlap, min_height, dwell, horizontal_fov, aspect } = state.settings;
   return {
     takeoff: state.takeoff,
     landing: state.landing,
-    target: state.target,
-    settings: { standoff, overlap, faces, min_height, dwell },
+    structure: {
+      center: structure.center,
+      rotation: structure.rotation,
+      blocks: structure.blocks.map(({ x, y, width, depth, base, height, faces }) => ({
+        x,
+        y,
+        width,
+        depth,
+        base,
+        height,
+        faces,
+      })),
+    },
+    settings: { standoff, overlap, min_height, dwell },
     camera: { horizontal_fov, aspect },
   };
 }
@@ -389,27 +654,21 @@ export interface Estimate {
   detail: number;
 }
 
-/** A quick preview of the inspection before it is planned. */
-export function estimate(target: TargetBox | null, settings: InspectionSettings): Estimate {
+/** A quick preview of the inspection before it is planned, counted as the planner places photos. */
+export function estimate(structure: Structure | null, settings: InspectionSettings): Estimate {
   const footprint = imageFootprint(settings.standoff, settings.horizontal_fov, settings.aspect);
   const [across, up] = footprint;
   let photos = 0;
-  if (target) {
-    const spans: Record<Face, [number, number]> = {
-      front: [target.width, target.height],
-      back: [target.width, target.height],
-      right: [target.depth, target.height],
-      left: [target.depth, target.height],
-      roof: [target.width, target.depth],
-    };
-    for (const face of settings.faces) {
-      const [length, height] = spans[face];
+  for (const { index, face } of selectedSurfaces(structure)) {
+    for (const region of exposedRegions(structure!.blocks, index, face))
       photos +=
-        stationCount(length, across, settings.overlap) * stationCount(height, up, settings.overlap);
-    }
+        stationCount(region.s1 - region.s0, across, settings.overlap) *
+        stationCount(region.t1 - region.t0, up, settings.overlap);
   }
   return { photos, footprint, detail: (across / settings.image_width) * 1000 };
 }
+
+export { blockBounds };
 
 export function beginPlanning(state: InspectionState): InspectionState {
   if (!canPlan(state)) return state;
@@ -449,22 +708,34 @@ export function failPlanning(
   return { ...state, stage: 'error', error: message };
 }
 
-const CORNER_PROMPTS = [
-  'Tap one corner of the structure.',
+const TRACE_PROMPTS = [
+  'Tap one corner of the roof edge.',
   'Tap the next corner along the same wall.',
   'Tap any point on the opposite wall.',
+];
+const CUT_PROMPTS = [
+  'Tap one corner of the part to remove.',
+  'Tap the next corner along the same edge.',
+  'Tap any point on the opposite edge.',
 ];
 
 /** What a map tap does right now, or an explanation of the last rejected tap. */
 export function instruction(state: InspectionState): string {
   if (state.notice) return state.notice;
+  if (state.lookingUp) return 'Looking up the building outline…';
   switch (state.selecting) {
     case 'base':
       return 'Tap the ground right next to the structure.';
-    case 'roof':
-      return 'Tap the highest point of the structure.';
-    case 'corner':
-      return CORNER_PROMPTS[state.corners.length] ?? CORNER_PROMPTS[0];
+    case 'building':
+      return 'Tap the building to inspect.';
+    case 'box':
+      return TRACE_PROMPTS[state.corners.length] ?? TRACE_PROMPTS[0];
+    case 'cut':
+      return CUT_PROMPTS[state.corners.length] ?? CUT_PROMPTS[0];
+    case 'outline':
+      return state.corners.length < 3
+        ? `Tap corner ${state.corners.length + 1} of the roof edge.`
+        : 'Tap the next corner, or the first one to finish.';
     case 'takeoff':
       return 'Tap where the drone takes off.';
     case 'landing':
@@ -521,6 +792,7 @@ function isViewpoint(value: unknown): value is Viewpoint {
     isFiniteNumber(value.heading) &&
     isFiniteNumber(value.pitch) &&
     FACES.has(value.face) &&
+    (value.block === undefined || Number.isInteger(value.block)) &&
     isFiniteNumber(value.capture_time)
   );
 }
@@ -539,7 +811,12 @@ function isFaceCoverage(value: unknown): value is FaceCoverage {
     Number.isInteger(value.rows) &&
     Array.isArray(value.views) &&
     value.views.length === (value.columns as number) * (value.rows as number) &&
-    value.views.every((count) => Number.isInteger(count) && count >= 0)
+    value.views.every((count) => Number.isInteger(count) && count >= 0) &&
+    (value.block === undefined || Number.isInteger(value.block)) &&
+    (value.hidden === undefined ||
+      (Array.isArray(value.hidden) &&
+        value.hidden.length === value.views.length &&
+        value.hidden.every((cell) => typeof cell === 'boolean')))
   );
 }
 
@@ -585,8 +862,7 @@ export function isInspectionPlan(value: unknown): value is InspectionPlan {
 /** The control centre's steps, in order. */
 export const STEPS = [
   { id: 'ground', title: 'Ground', heading: 'Find the structure' },
-  { id: 'top', title: 'Height', heading: 'Mark the top' },
-  { id: 'shape', title: 'Shape', heading: 'Fit the footprint' },
+  { id: 'shape', title: 'Shape', heading: 'Shape the structure' },
   { id: 'surfaces', title: 'Surfaces', heading: 'Choose the surfaces' },
   { id: 'camera', title: 'Camera', heading: 'Camera and detail' },
   { id: 'flight', title: 'Flight', heading: 'Takeoff and landing' },
@@ -599,12 +875,11 @@ export function isStepDone(state: InspectionState, step: StepId): boolean {
   switch (step) {
     case 'ground':
       return !!state.base;
-    case 'top':
     case 'shape':
     case 'camera':
-      return !!state.target;
+      return !!state.structure?.blocks.length;
     case 'surfaces':
-      return !!state.target && state.settings.faces.length > 0;
+      return selectedSurfaces(state.structure).length > 0;
     case 'flight':
       return !!state.takeoff && !!state.landing;
     case 'review':
@@ -617,13 +892,16 @@ export function canOpenStep(state: InspectionState, index: number): boolean {
   return STEPS.slice(0, Math.max(0, index)).every((step) => isStepDone(state, step.id));
 }
 
-/** The map selection a step starts with, if it still needs one. */
-export function pickForStep(state: InspectionState, step: StepId): Pick | null {
+/**
+ * The map selection a step starts with, if it still needs one. The shape step
+ * starts with the building lookup when it is available, otherwise with a box.
+ */
+export function pickForStep(state: InspectionState, step: StepId, lookup = false): Pick | null {
   switch (step) {
     case 'ground':
       return state.base ? null : 'base';
-    case 'top':
-      return state.target ? null : 'roof';
+    case 'shape':
+      return state.structure ? null : lookup ? 'building' : 'box';
     case 'flight':
       return !state.takeoff ? 'takeoff' : !state.landing ? 'landing' : null;
     default:

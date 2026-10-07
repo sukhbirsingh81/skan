@@ -9,28 +9,51 @@
   import PlaybackBar from './PlaybackBar.svelte';
   import type { MapConfig, Marker, MissionMapController } from './cesium';
   import {
+    DEFAULT_HEIGHT,
     STEPS,
     acceptPlan,
+    addRectangles,
+    beginLookup,
     beginPick,
     beginPlanning,
     canOpenStep,
     canPlan,
     cancelPick,
+    clearStructure,
     createInspection,
+    deleteBlock,
+    duplicateBlock,
+    failLookup,
     failPlanning,
+    finishOutline,
     inspectionRequest,
     instruction,
     isStepDone,
-    nudgeTarget,
+    nudgeBlock,
     pickForStep,
     resetInspection,
+    rotateStructure,
+    selectBlock,
     selectPoint,
     setLandAtTakeoff,
-    toggleFace,
+    setSurfaces,
+    stackBlock,
+    toggleSurface,
+    updateBlock,
     updateSettings,
-    updateTarget,
   } from './inspection';
-  import type { GeoPoint } from './inspection';
+  import type { Face, GeoPoint } from './inspection';
+  import {
+    BLOCK_LIMITS,
+    evenHeights,
+    fromStructure,
+    OUTLINE_BLOCKS,
+    median,
+    outlineToRectangles,
+    rotateFromEnu,
+    sliceRectangle,
+    splitByHeight,
+  } from './shape';
   import { isCapturing, lastCapture, poseAt } from './playback';
   import type { Session } from './session';
 
@@ -47,15 +70,31 @@
   let request: AbortController | null = null;
 
   const id = $derived(STEPS[step].id);
+  const lookup = $derived(!!config?.building_lookup);
   const prompt = $derived(missed ? 'Tap a visible surface on the map.' : instruction(mission));
-  const picking = $derived(mapReady && mission.selecting !== null && mission.stage !== 'planning');
-  const showFaces = $derived(step >= STEPS.findIndex((s) => s.id === 'surfaces'));
+  const picking = $derived(
+    mapReady && mission.selecting !== null && mission.stage !== 'planning' && !mission.lookingUp,
+  );
+  const view = $derived({
+    mode:
+      id === 'shape'
+        ? ('shape' as const)
+        : id === 'surfaces'
+          ? ('surfaces' as const)
+          : ('plain' as const),
+    selected: mission.selected,
+  });
+  const interaction = $derived({
+    select: mapReady && (id === 'shape' || id === 'surfaces'),
+    drag: mapReady && id === 'shape' && !mission.selecting && mission.stage !== 'planning',
+  });
+  const draft = $derived({ points: mission.corners, closed: false });
   const markers = $derived.by(() => {
     const list: Marker[] = [];
-    if (mission.base && !mission.target)
+    if (mission.base && !mission.structure)
       list.push({ id: 'ground', kind: 'ground', point: mission.base, label: 'Ground' });
     mission.corners.forEach((point, index) =>
-      list.push({ id: `corner-${index}`, kind: 'corner', point, label: `Corner ${index + 1}` }),
+      list.push({ id: `corner-${index}`, kind: 'corner', point, label: `${index + 1}` }),
     );
     if (mission.takeoff)
       list.push({
@@ -85,8 +124,13 @@
     const plan = mission.plan;
     if (!plan) return '';
     if (capture < 0) return 'Flying to the first photo';
-    const face = plan.viewpoints[capture].face;
-    return `Photo ${capture + 1} of ${plan.viewpoints.length} · ${face[0].toUpperCase()}${face.slice(1)}`;
+    const { face, block } = plan.viewpoints[capture];
+    const name = `${face[0].toUpperCase()}${face.slice(1)}`;
+    const where =
+      block !== undefined && (mission.structure?.blocks.length ?? 0) > 1
+        ? `Block ${block + 1} · ${face}`
+        : name;
+    return `Photo ${capture + 1} of ${plan.viewpoints.length} · ${where}`;
   });
 
   function loop(now: number) {
@@ -131,26 +175,135 @@
     if (index < 0 || index >= STEPS.length || !canOpenStep(mission, index)) return;
     if (mission.stage === 'planning') return;
     step = index;
-    const pick = pickForStep(mission, STEPS[index].id);
+    const pick = pickForStep(mission, STEPS[index].id, lookup);
     update(pick ? beginPick(mission, pick) : cancelPick(mission));
   }
 
   function choosePoint(point: GeoPoint) {
     if (!picking) return;
+    if (mission.selecting === 'building') {
+      lookUpBuilding(point);
+      return;
+    }
     const before = mission;
     update(selectPoint(mission, point));
     if (mission === before || mission.notice) return;
-    // Bring a newly marked structure close, so its footprint is easy to fit.
-    if (!before.target && mission.target) map?.frame(mission.target);
+    // Bring a new structure close, so it is easy to refine.
+    if (!before.structure && mission.structure) map?.frame(mission.structure);
     // Steps that are only a map selection move on by themselves once it is made.
-    const following = STEPS[step + 1]?.id;
-    if (
-      (id === 'ground' || id === 'top' || id === 'flight') &&
-      isStepDone(mission, id) &&
-      following &&
-      (mission.selecting === null || mission.selecting === pickForStep(mission, following))
-    )
+    if ((id === 'ground' || id === 'flight') && isStepDone(mission, id) && !mission.selecting)
       goToStep(step + 1);
+  }
+
+  type Outline = {
+    outline: [number, number][];
+    height?: number | null;
+    levels?: number | null;
+    name?: string | null;
+  };
+  const isOutline = (value: unknown): value is Outline =>
+    typeof value === 'object' &&
+    value !== null &&
+    'outline' in value &&
+    Array.isArray(value.outline) &&
+    value.outline.length >= 3 &&
+    value.outline.every(
+      (pair: unknown) =>
+        Array.isArray(pair) && pair.length === 2 && pair.every((n) => Number.isFinite(n)),
+    );
+
+  /**
+   * Looks up the building's outline, splits it into blocks and measures each
+   * block's roof on the 3D map, falling back to the mapped height.
+   */
+  async function lookUpBuilding(point: GeoPoint) {
+    const started = beginLookup(mission);
+    if (started === mission || !mission.base) return;
+    update(started);
+    const version = mission.version;
+    const stale = () => mission.version !== version || !mission.lookingUp;
+    try {
+      const query = new URLSearchParams({
+        latitude: String(point.latitude),
+        longitude: String(point.longitude),
+      });
+      const response = await fetch(`/api/building-outline?${query}`);
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok || !isOutline(data)) {
+        const message =
+          typeof data === 'object' &&
+          data !== null &&
+          'error' in data &&
+          typeof data.error === 'string'
+            ? data.error
+            : 'The building lookup failed. Draw the shape instead.';
+        throw new Error(message);
+      }
+      if (stale() || !mission.base) return;
+      const outline = data.outline.map(([longitude, latitude]) => ({ longitude, latitude }));
+      const room = BLOCK_LIMITS.count - (mission.structure?.blocks.length ?? 0);
+      const shaped = outlineToRectangles(outline, mission.base, mission.structure, room);
+      const frame = { center: shaped.center, rotation: shaped.rotation, blocks: [] };
+      // Measure the roof along each rectangle, and split it where the height changes.
+      const sliced = shaped.rectangles.map((rectangle) => sliceRectangle(rectangle));
+      const points = sliced.flatMap((slices) =>
+        slices.points.map(([x, y]) => fromStructure(frame, x, y)),
+      );
+      const sampled = (await map?.sampleHeights(points)) ?? points.map(() => null);
+      if (stale()) return;
+      let offset = 0;
+      const measured = sliced.map((slices) =>
+        sampled
+          .slice(offset, (offset += slices.points.length))
+          .map((h) => (h === null ? null : h - shaped.center.height))
+          .map((h) => (h !== null && h >= 2 ? h : null)),
+      );
+      let parts = sliced.flatMap((slices, i) => splitByHeight(slices, measured[i]));
+      // Too many pieces to edit: keep the outline's blocks whole, each at its typical height.
+      if (parts.length > Math.min(room, 2 * OUTLINE_BLOCKS))
+        parts = sliced.map((slices, i) => ({
+          rectangle: slices.rectangle,
+          height: median(measured[i].filter((h): h is number => h !== null)),
+        }));
+      const mapped = data.height ?? (data.levels ? data.levels * 3.2 : null);
+      const heights = evenHeights(parts.map((part) => part.height ?? mapped ?? DEFAULT_HEIGHT));
+      const rectangles = parts.map((part) => part.rectangle);
+      const credit = `${data.name ? `${data.name}, ` : ''}© OpenStreetMap contributors`;
+      const before = mission;
+      update(addRectangles(mission, frame, rectangles, heights, credit));
+      if (!before.structure && mission.structure) map?.frame(mission.structure);
+    } catch (error) {
+      if (!stale())
+        update(
+          failLookup(
+            mission,
+            error instanceof Error && error.name !== 'TypeError'
+              ? error.message
+              : 'The building lookup is unavailable. Draw the shape instead.',
+          ),
+        );
+    }
+  }
+
+  function chooseShape(block: string, face: Face) {
+    if (id === 'surfaces') update(toggleSurface(selectBlock(mission, block), block, face));
+    else update(selectBlock(mission, block));
+  }
+
+  // Where the dragged block was when the drag started, in the structure frame.
+  let dragStart: { block: string; x: number; y: number } | null = null;
+  function dragBlock(block: string, east: number, north: number, done: boolean) {
+    const structure = mission.structure;
+    const current = structure?.blocks.find((b) => b.id === block);
+    if (!structure || !current) return;
+    if (dragStart?.block !== block) {
+      dragStart = { block, x: current.x, y: current.y };
+      update(selectBlock(mission, block));
+    }
+    const [dx, dy] = rotateFromEnu(structure.rotation, east, north);
+    const snap = (value: number) => Math.round(value * 10) / 10;
+    update(updateBlock(mission, block, { x: snap(dragStart.x + dx), y: snap(dragStart.y + dy) }));
+    if (done) dragStart = null;
   }
 
   function cancelRequest() {
@@ -214,10 +367,22 @@
   const actions: Actions = {
     pick: (pick) => update(beginPick(mission, pick)),
     cancelPick: () => update(cancelPick(mission)),
-    target: (patch) => update(updateTarget(mission, patch)),
-    nudge: (east, north) => update(nudgeTarget(mission, east, north)),
+    shape: {
+      tool: (tool) => update(beginPick(mission, tool)),
+      cancelPick: () => update(cancelPick(mission)),
+      finishOutline: () => update(finishOutline(mission)),
+      select: (block) => update(selectBlock(mission, block)),
+      block: (block, patch) => update(updateBlock(mission, block, patch)),
+      nudge: (block, east, north) => update(nudgeBlock(mission, block, east, north)),
+      stack: (block) => update(stackBlock(mission, block)),
+      duplicate: (block) => update(duplicateBlock(mission, block)),
+      remove: (block) => update(deleteBlock(mission, block)),
+      rotate: (rotation) => update(rotateStructure(mission, rotation)),
+      clear: () => update(clearStructure(mission)),
+    },
     settings: (patch) => update(updateSettings(mission, patch)),
-    toggleFace: (face) => update(toggleFace(mission, face)),
+    surface: (block, face) => update(toggleSurface(mission, block, face)),
+    surfaces: (set) => update(setSurfaces(mission, set)),
     landAtTakeoff: (enabled) => update(setLandAtTakeoff(mission, enabled)),
     plan: planInspection,
     search: async (query) => (map ? map.search(query) : null),
@@ -262,12 +427,16 @@
     <MissionMap
       {config}
       {markers}
-      target={mission.target}
-      faces={showFaces ? mission.settings.faces : []}
+      structure={mission.structure}
+      {view}
+      {draft}
       plan={mission.plan}
       {pose}
       {picking}
+      {interaction}
       onSelect={choosePoint}
+      onShape={chooseShape}
+      onDrag={dragBlock}
       onReady={() => {
         mapReady = true;
         mapError = '';
@@ -361,6 +530,7 @@
     {mission}
     {step}
     {mapReady}
+    {lookup}
     open={panelOpen}
     onStep={goToStep}
     onOpen={(open) => (panelOpen = open)}

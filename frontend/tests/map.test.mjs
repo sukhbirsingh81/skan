@@ -14,6 +14,7 @@ const { createCameraView, createMissionMap, pickGoogleSurface } = await import(
 );
 
 const initial = { longitude: 12, latitude: 48, height: 527 };
+const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, `${a} ≉ ${b}`);
 const config = {
   configured: true,
   provider: 'google',
@@ -65,6 +66,7 @@ function fixture() {
     queries: [],
     places: [],
     flights: [],
+    handlers: {},
   };
   const scene = {
     postRender: event(),
@@ -92,6 +94,9 @@ function fixture() {
       assert.deepEqual([width, height], [1, 1]);
       return pixel.hit;
     },
+    drillPick(pixel) {
+      return pixel.below ?? [];
+    },
     pickPosition(pixel) {
       return pixel.world;
     },
@@ -105,6 +110,7 @@ function fixture() {
           lookAt() {},
           lookAtTransform() {},
           heading: 0.3,
+          getPickRay: (position) => position.ray,
           flyToBoundingSphere(sphere, options) {
             calls.flights.push({ sphere, options });
           },
@@ -114,6 +120,9 @@ function fixture() {
           },
         };
         this.entities = {
+          get values() {
+            return [...calls.entities];
+          },
           add(entity) {
             calls.entities.add(entity);
             return entity;
@@ -129,14 +138,23 @@ function fixture() {
     },
     ScreenSpaceEventHandler: class {
       setInputAction(fn, eventType) {
-        assert.equal(eventType, 'click');
-        calls.click = fn;
+        calls.handlers[eventType] = fn;
+        if (eventType === 'click') calls.click = fn;
       }
       destroy() {
         calls.handlerDestroyed = true;
       }
     },
-    ScreenSpaceEventType: { LEFT_CLICK: 'click' },
+    ScreenSpaceEventType: {
+      LEFT_CLICK: 'click',
+      LEFT_DOWN: 'down',
+      MOUSE_MOVE: 'move',
+      LEFT_UP: 'up',
+    },
+    Ellipsoid: { WGS84: { geodeticSurfaceNormal: () => ({}) } },
+    Plane: { fromPointNormal: () => ({}) },
+    // Pick rays are given as the ground point they hit, in radians.
+    IntersectionTests: { rayPlane: (ray) => ray },
     Ion: {},
     async createGooglePhotorealistic3DTileset(...args) {
       calls.tileOptions = args;
@@ -148,6 +166,7 @@ function fixture() {
     },
     Cartographic: {
       fromCartesian: ({ x, y, z }) => ({ longitude: x, latitude: y, height: z }),
+      fromDegrees: (longitude, latitude, height) => ({ longitude, latitude, height }),
       toCartesian: ({ longitude, latitude, height }) => ({ x: longitude, y: latitude, z: height }),
     },
     Cartesian3: Vector,
@@ -402,55 +421,143 @@ test('ion inspection layers use plan ENU coordinates and refresh with the plan',
   map.destroy();
 });
 
-test('the marked box is an extruded polygon with its chosen faces highlighted', async () => {
-  const { sdk, calls, callbacks } = fixture();
-  const map = await createMissionMap({}, config, callbacks, { cesium: sdk });
-  const target = { center: initial, width: 20, depth: 10, height: 15, rotation: 0 };
-  map.setTarget(target, ['right', 'roof']);
-  const [box, edges, rightWall, rightLabel, roofFill, roofLabel] = calls.entities;
-  assert.equal(calls.entities.size, 6);
-  assert.equal(edges.polyline.positions.length, 16, 'one path over all twelve edges');
+test('a structure is drawn as the outside of its blocks and can be clicked and dragged', async () => {
+  const { sdk, calls, callbacks, tile, scene } = fixture();
+  const shapes = [];
+  const drags = [];
+  const map = await createMissionMap(
+    {},
+    config,
+    {
+      ...callbacks,
+      onShape: (block, face) => shapes.push([block, face]),
+      onDrag: (...args) => drags.push(args),
+    },
+    { cesium: sdk },
+  );
+  tile.tileVisible.fire();
+  scene.postRender.fire();
+  const block = (id, x, width, height) => ({
+    id,
+    x,
+    y: 0,
+    width,
+    depth: 10,
+    base: 0,
+    height,
+    faces: ['front', 'right', 'back', 'left', 'roof'],
+  });
+  // A 20 m block with a taller 10 m block against its right wall.
+  const structure = {
+    center: initial,
+    rotation: 0,
+    blocks: [block('a', 0, 20, 15), block('b', 15, 10, 25)],
+  };
+  map.setStructure(structure, { mode: 'shape', selected: 'b' });
+  const drawn = [...calls.entities];
+  const faces = drawn.filter((entity) => typeof entity.id === 'string');
+  // a: front, back, left, roof (its right wall is inside b); b: all five, its left only above a.
+  assert.deepEqual(
+    faces.map((entity) => entity.id),
+    [
+      'shape|a|front|0',
+      'shape|a|back|0',
+      'shape|a|left|0',
+      'shape|a|roof|0',
+      'shape|b|front|0',
+      'shape|b|right|0',
+      'shape|b|back|0',
+      'shape|b|left|0',
+      'shape|b|roof|0',
+    ],
+  );
+  assert.equal(drawn.filter((entity) => entity.polyline?.positions.length === 16).length, 2);
+  assert.equal(drawn.filter((entity) => entity.label).length, 2, 'blocks are numbered');
+  const right = faces.find((entity) => entity.id === 'shape|b|right|0');
+  assert.deepEqual(
+    right.wall.positions.map(({ offset }) => [offset.x, offset.y]),
+    [
+      [20, -5],
+      [20, 5],
+    ],
+  );
+  assert.deepEqual(right.wall.maximumHeights, [initial.height + 25, initial.height + 25]);
+  const left = faces.find((entity) => entity.id === 'shape|b|left|0');
+  assert.deepEqual(left.wall.minimumHeights, [initial.height + 15, initial.height + 15]);
+  const roof = faces.find((entity) => entity.id === 'shape|a|roof|0');
+  assert.equal(roof.polygon.height, initial.height + 15);
+
+  map.setStructure({ ...structure }, { mode: 'shape', selected: 'b' });
+  assert.ok(calls.entities.has(right), 'an unchanged structure is not redrawn');
   map.setPlan(inspectionPlan(initial));
-  assert.equal(rightWall.show, false, 'highlights give way to coverage');
+  assert.equal(calls.entities.has(right), false, 'a plan redraws it faded');
+  assert.equal([...calls.entities].filter((entity) => entity.label).length, 0);
   map.setPlan(null);
-  assert.equal(rightWall.show, true);
-  map.frame(target);
+
+  map.frame(structure);
   const [framed] = calls.flights.slice(-1);
-  assert.deepEqual(framed.sphere.center.offset, new Vector(0, 0, 7.5));
+  assert.deepEqual(framed.sphere.center.offset, new Vector(5, 0, 12.5));
   assert.equal(framed.options.offset.x, 0.3, 'keeps the current heading');
-  assert.deepEqual(
-    rightWall.wall.positions.map(({ offset }) => [offset.x, offset.y]),
-    [
-      [10, -5],
-      [10, 5],
-    ],
-  );
-  assert.deepEqual(rightWall.wall.maximumHeights, [initial.height + 15, initial.height + 15]);
-  assert.equal(rightLabel.label.text, 'Right');
-  assert.deepEqual(
-    [rightLabel.position.offset.x, rightLabel.position.offset.y, rightLabel.position.offset.z],
-    [10, 0, 7.5],
-  );
-  assert.equal(roofFill.polygon.height, initial.height + 15);
-  assert.equal(roofLabel.label.text, 'Roof');
-  map.setTarget(target, []);
-  assert.equal(calls.entities.size, 2);
-  const [plain] = calls.entities;
-  assert.notEqual(plain, box, 'a change of faces redraws the box');
-  assert.equal(plain.polygon.height, initial.height);
-  assert.equal(plain.polygon.extrudedHeight, initial.height + 15);
-  assert.deepEqual(
-    plain.polygon.hierarchy.positions.map(({ offset }) => [offset.x, offset.y, offset.z]),
-    [
-      [-10, -5, 0],
-      [10, -5, 0],
-      [10, 5, 0],
-      [-10, 5, 0],
-    ],
-  );
-  map.setTarget({ ...target }, []);
-  assert.ok(calls.entities.has(plain), 'an unchanged box is not redrawn');
-  map.setTarget(null);
+
+  // Clicks select faces only when allowed and no map selection is active.
+  const wall = [...calls.entities].find((entity) => entity.id === 'shape|b|right|0');
+  const onWall = { hit: { id: wall, primitive: {} } };
+  calls.click({ position: onWall });
+  assert.deepEqual(shapes, []);
+  map.setInteraction({ select: true, drag: false });
+  calls.click({ position: onWall });
+  assert.deepEqual(shapes, [['b', 'right']]);
+  // A face behind the photorealistic mesh is found by looking through it.
+  calls.click({ position: { hit: { primitive: tile }, below: [{ primitive: tile }, onWall.hit] } });
+  assert.deepEqual(shapes.at(-1), ['b', 'right']);
+  assert.equal(shapes.length, 2);
+  map.setStructure(structure, { mode: 'surfaces', selected: null });
+  const outlines = [...calls.entities].filter((entity) => entity.polyline?.positions.length === 5);
+  assert.equal(outlines.length, 9, 'every chosen surface is outlined');
+  map.setStructure(structure, { mode: 'shape', selected: 'b' });
+  // While picking, a tap through the translucent structure reaches the mesh behind it.
+  map.setPicking(true);
+  calls.click({
+    position: {
+      ...onWall,
+      below: [onWall.hit, { primitive: tile }],
+      world: new Vector(0.2, 0.8, 530),
+    },
+  });
+  assert.equal(calls.selected.length, 1);
+  calls.click({ position: { ...onWall, below: [onWall.hit] } });
+  assert.equal(calls.selected.length, 1, 'nothing behind the structure is not a surface');
+  map.setPicking(false);
+
+  // Dragging moves a block across the ground plane and pauses the camera controls.
+  const radians = (deg) => (deg * Math.PI) / 180;
+  const ray = (east) => ({
+    x: radians(initial.longitude + east / (111_319.49 * Math.cos(radians(initial.latitude)))),
+    y: radians(initial.latitude),
+    z: 0,
+  });
+  const onRoof = {
+    hit: { id: [...calls.entities].find((e) => e.id === 'shape|b|roof|0'), primitive: {} },
+  };
+  calls.handlers.down({ position: { ...onRoof, ray: ray(0) } });
+  assert.deepEqual(drags, [], 'dragging is off');
+  map.setInteraction({ select: true, drag: true });
+  calls.handlers.down({ position: { ...onRoof, ray: ray(0) } });
+  assert.equal(scene.screenSpaceCameraController.enableInputs, false);
+  calls.handlers.move({ endPosition: { ray: ray(4) } });
+  calls.handlers.up({});
+  assert.equal(scene.screenSpaceCameraController.enableInputs, true);
+  assert.equal(drags.length, 2);
+  assert.equal(drags[0][0], 'b');
+  near(drags[0][1], 4, 0.01);
+  near(drags[0][2], 0, 1e-6);
+  assert.equal(drags[1][3], true);
+
+  assert.deepEqual(await map.sampleHeights([initial, initial]), [512, 512]);
+  map.setDraft([initial, initial, initial], false);
+  assert.equal([...calls.entities].at(-1).polyline.positions.length, 3);
+  map.setDraft([], false);
+  map.setStructure(null, { mode: 'plain', selected: null });
   assert.equal(calls.entities.size, 0);
   map.destroy();
 });

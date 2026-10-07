@@ -4,9 +4,16 @@
   /** The structure unfolded flat: the roof in the middle, each wall beside its edge. */
   let {
     selected,
+    inside = [],
     disabled = false,
     onToggle,
-  }: { selected: Face[]; disabled?: boolean; onToggle: (face: Face) => void } = $props();
+  }: {
+    selected: Face[];
+    /** Faces entirely inside the structure, which cannot be photographed. */
+    inside?: Face[];
+    disabled?: boolean;
+    onToggle: (face: Face) => void;
+  } = $props();
 
   const tiles: { face: Face; label: string; area: string }[] = [
     { face: 'back', label: 'Back', area: 'back' },
@@ -19,14 +26,17 @@
 
 <div class="net" role="group" aria-label="Surfaces to inspect">
   {#each tiles as tile (tile.face)}
-    {@const on = selected.includes(tile.face)}
+    {@const hidden = inside.includes(tile.face)}
+    {@const on = selected.includes(tile.face) && !hidden}
     <button
       type="button"
       class="tile"
       class:on
       style={`grid-area: ${tile.area}`}
+      class:hidden
       aria-pressed={on}
-      {disabled}
+      title={hidden ? 'Inside the structure' : undefined}
+      disabled={disabled || hidden}
       onclick={() => onToggle(tile.face)}
     >
       <span class="check" aria-hidden="true">
@@ -41,7 +51,7 @@
             />
           </svg>{/if}
       </span>
-      {tile.label}
+      {hidden ? 'Inside' : tile.label}
     </button>
   {/each}
 </div>
@@ -97,6 +107,11 @@
     background: #fff;
     color: var(--accent);
     border-color: #fff;
+  }
+  .tile.hidden {
+    border-style: solid;
+    border-color: transparent;
+    background: var(--surface-sunken);
   }
   .tile:disabled {
     opacity: 0.5;

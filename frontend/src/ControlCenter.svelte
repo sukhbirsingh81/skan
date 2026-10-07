@@ -1,13 +1,14 @@
 <script lang="ts" module>
-  import type { Face, InspectionSettings, Pick, TargetBox } from './inspection';
+  import type { Face, InspectionSettings, Pick, SurfaceSet } from './inspection';
+  import type { ShapeActions } from './ShapeStep.svelte';
 
   export interface Actions {
     pick: (pick: Pick) => void;
     cancelPick: () => void;
-    target: (patch: Partial<Omit<TargetBox, 'center'>>) => void;
-    nudge: (east: number, north: number) => void;
+    shape: ShapeActions;
     settings: (patch: Partial<InspectionSettings>) => void;
-    toggleFace: (face: Face) => void;
+    surface: (block: string, face: Face) => void;
+    surfaces: (set: SurfaceSet) => void;
     landAtTakeoff: (enabled: boolean) => void;
     plan: () => void;
     startOver: () => void;
@@ -20,19 +21,22 @@
   import NumberField from './controls/NumberField.svelte';
   import PickRow from './controls/PickRow.svelte';
   import PlaceSearch from './controls/PlaceSearch.svelte';
+  import ShapeStep from './ShapeStep.svelte';
   import Segmented from './controls/Segmented.svelte';
   import Toggle from './controls/Toggle.svelte';
   import { COVERAGE_COLORS } from './cesium';
   import {
     ALL_FACES,
     LIMITS,
-    SIDES,
+    MAX_PHOTOS,
     STEPS,
     canOpenStep,
     canPlan,
     estimate,
     isStepDone,
+    selectedSurfaces,
   } from './inspection';
+  import { isExposed } from './shape';
   import type { InspectionState, StepId } from './inspection';
   import { clock } from './playback';
 
@@ -40,6 +44,7 @@
     mission,
     step,
     mapReady,
+    lookup,
     open,
     onStep,
     onOpen,
@@ -48,6 +53,7 @@
     mission: InspectionState;
     step: number;
     mapReady: boolean;
+    lookup: boolean;
     open: boolean;
     onStep: (index: number) => void;
     onOpen: (open: boolean) => void;
@@ -59,8 +65,14 @@
   const busy = $derived(mission.stage === 'planning');
   const planned = $derived(mission.plan);
   const done = $derived(isStepDone(mission, id));
-  const preview = $derived(estimate(mission.target, mission.settings));
-  let shapeMode = $state<'trace' | 'adjust'>('trace');
+  const preview = $derived(estimate(mission.structure, mission.settings));
+  const blocks = $derived(mission.structure?.blocks ?? []);
+  const surfaceBlock = $derived(
+    blocks.find((block) => block.id === mission.selected) ?? blocks[0] ?? null,
+  );
+  const surfaceCount = $derived(selectedSurfaces(mission.structure).length);
+  const tallest = $derived(Math.max(0, ...blocks.map((block) => block.base + block.height)));
+  const tooMany = $derived(preview.photos > MAX_PHOTOS);
   let more = $state(false);
 
   const LENSES = [
@@ -92,20 +104,14 @@
   const lensName = (fov: number) =>
     LENSES.find((lens) => lens.value === fov)?.label ?? `Custom ${Math.round(fov)}°`;
 
-  function surfacesSummary(faces: Face[]): string {
-    const walls = SIDES.filter((face) => faces.includes(face));
-    const roof = faces.includes('roof');
-    const wallText =
-      walls.length === 4
-        ? 'All walls'
-        : walls.length
-          ? walls.map((face) => FACE_NAMES[face]).join(', ')
-          : '';
-    return [wallText, roof ? 'roof' : ''].filter(Boolean).join(' and ') || 'None';
-  }
-  function setFaces(faces: Face[]) {
-    actions.settings({ faces });
-  }
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  /** Which faces of a block are entirely inside the structure. */
+  const inside = (index: number) => ALL_FACES.filter((face) => !isExposed(blocks, index, face));
+  /** A surface's name in results: the face, with its block when there are several. */
+  const surfaceName = (face: Face, block?: number) =>
+    blocks.length > 1 && block !== undefined
+      ? `${block + 1} · ${FACE_NAMES[face]}`
+      : FACE_NAMES[face];
   const goTo = (target: StepId) => onStep(STEPS.findIndex((s) => s.id === target));
 </script>
 
@@ -169,9 +175,9 @@
         </dl>
         <h3 class="section">Coverage by surface</h3>
         <ul class="coverage">
-          {#each planned.coverage.faces as face (face.face)}
+          {#each planned.coverage.faces as face (`${face.block ?? 0}-${face.face}`)}
             <li>
-              <span>{FACE_NAMES[face.face]}</span>
+              <span>{surfaceName(face.face, face.block)}</span>
               <span class="bar"><span style={`width: ${percent(face.fraction)}`}></span></span>
               <span class="numeric">{percent(face.fraction)}</span>
             </li>
@@ -206,169 +212,39 @@
           onPick={() => actions.pick('base')}
         />
         <p class="tip">Drag to move · scroll to zoom · right-drag to tilt</p>
-      {:else if id === 'top'}
-        <p class="lead">Tap the highest point of the structure. This sets its height.</p>
-        <PickRow
-          label="Top of structure"
-          color="#0a84ff"
-          done={!!mission.target}
-          active={mission.selecting === 'roof'}
-          disabled={!mapReady || busy}
-          onPick={() => actions.pick('roof')}
-        />
-        {#if mission.target}
-          <p class="readout">
-            Height <strong class="numeric">{metres(mission.target.height)}</strong> above the ground
-          </p>
-        {/if}
-      {:else if id === 'shape' && mission.target}
-        <Segmented
-          label="How to fit the footprint"
-          options={[
-            { value: 'trace', label: 'Trace corners' },
-            { value: 'adjust', label: 'Adjust' },
-          ]}
-          value={shapeMode}
-          onChange={(mode) => {
-            shapeMode = mode;
-            if (mode === 'adjust') actions.cancelPick();
-          }}
-        />
-        {#if shapeMode === 'trace'}
-          <div class="trace">
-            <svg viewBox="0 0 120 80" aria-hidden="true">
-              <rect
-                x="20"
-                y="16"
-                width="80"
-                height="48"
-                rx="3"
-                fill="rgb(10 108 255 / .08)"
-                stroke="#0a6cff"
-                stroke-width="1.5"
-                stroke-dasharray="4 3"
-              />
-              {#each [[20, 64, '1'], [100, 64, '2'], [60, 16, '3']] as [x, y, n] (n)}
-                <circle
-                  cx={x}
-                  cy={y}
-                  r="9"
-                  fill={mission.corners.length >= Number(n) ? '#0a6cff' : '#fff'}
-                  stroke="#0a6cff"
-                  stroke-width="2"
-                />
-                <text
-                  {x}
-                  y={Number(y) + 4}
-                  text-anchor="middle"
-                  font-size="11"
-                  font-weight="700"
-                  fill={mission.corners.length >= Number(n) ? '#fff' : '#0a6cff'}
-                >
-                  {n}
-                </text>
-              {/each}
-            </svg>
-            <p>
-              Tap two corners at the ends of one wall, then any point on the opposite wall. Tap them
-              on the roof edge or at the base.
-            </p>
-          </div>
-          {#if mission.selecting === 'corner'}
-            <button class="button secondary wide" onclick={() => actions.cancelPick()}>
-              Cancel tracing
-            </button>
-          {:else}
-            <button
-              class="button secondary wide"
-              disabled={!mapReady || busy}
-              onclick={() => actions.pick('corner')}
-            >
-              Start tracing
-            </button>
-          {/if}
-        {:else}
-          <div class="grid two">
-            <NumberField
-              label="Width"
-              unit="m"
-              value={mission.target.width}
-              step={0.5}
-              decimals={1}
-              min={LIMITS.size.min}
-              max={LIMITS.size.max}
-              disabled={busy}
-              onChange={(width) => actions.target({ width })}
-            />
-            <NumberField
-              label="Depth"
-              unit="m"
-              value={mission.target.depth}
-              step={0.5}
-              decimals={1}
-              min={LIMITS.size.min}
-              max={LIMITS.size.max}
-              disabled={busy}
-              onChange={(depth) => actions.target({ depth })}
-            />
-            <NumberField
-              label="Height"
-              unit="m"
-              value={mission.target.height}
-              step={0.5}
-              decimals={1}
-              min={LIMITS.height.min}
-              max={LIMITS.height.max}
-              disabled={busy}
-              onChange={(height) => actions.target({ height })}
-            />
-            <NumberField
-              label="Rotation"
-              unit="°"
-              value={mission.target.rotation}
-              step={5}
-              decimals={0}
-              disabled={busy}
-              onChange={(rotation) => actions.target({ rotation })}
-            />
-          </div>
-          <div class="move">
-            <span class="field-label">Move</span>
-            <div class="pad" role="group" aria-label="Move the box by 1 metre">
-              <button class="icon-button" aria-label="North" onclick={() => actions.nudge(0, 1)}>
-                ↑
-              </button>
-              <button class="icon-button" aria-label="West" onclick={() => actions.nudge(-1, 0)}>
-                ←
-              </button>
-              <button class="icon-button" aria-label="South" onclick={() => actions.nudge(0, -1)}>
-                ↓
-              </button>
-              <button class="icon-button" aria-label="East" onclick={() => actions.nudge(1, 0)}>
-                →
-              </button>
-            </div>
-            <span class="tip">1 m per tap</span>
-          </div>
-        {/if}
-        <p class="readout numeric">
-          {metres(mission.target.width)} × {metres(mission.target.depth)}, {metres(
-            mission.target.height,
-          )}
-          tall
+      {:else if id === 'shape'}
+        <ShapeStep {mission} {mapReady} {lookup} actions={actions.shape} />
+      {:else if id === 'surfaces' && surfaceBlock}
+        <p class="lead">
+          Click walls and roofs on the map to include or skip them. Blue surfaces are photographed.
         </p>
-      {:else if id === 'surfaces'}
-        <p class="lead">Tap the surfaces to photograph. They match the labels on the map.</p>
-        <FacePicker
-          selected={mission.settings.faces}
-          disabled={busy}
-          onToggle={actions.toggleFace}
-        />
         <div class="quick">
-          <button class="button plain" onclick={() => setFaces([...ALL_FACES])}>All</button>
-          <button class="button plain" onclick={() => setFaces([...SIDES])}>Walls only</button>
-          <button class="button plain" onclick={() => setFaces(['roof'])}>Roof only</button>
+          <button class="button plain" onclick={() => actions.surfaces('all')}>All</button>
+          <button class="button plain" onclick={() => actions.surfaces('walls')}>Walls only</button>
+          <button class="button plain" onclick={() => actions.surfaces('roofs')}>Roofs only</button>
+          <button class="button plain" onclick={() => actions.surfaces('none')}>None</button>
         </div>
+        {#if blocks.length > 1}
+          <div class="chips" role="group" aria-label="Block">
+            {#each blocks as block, index (block.id)}
+              <button
+                class="chip numeric"
+                class:on={block.id === surfaceBlock.id}
+                aria-pressed={block.id === surfaceBlock.id}
+                onclick={() => actions.shape.select(block.id)}
+              >
+                Block {index + 1}
+              </button>
+            {/each}
+          </div>
+        {/if}
+        <FacePicker
+          selected={surfaceBlock.faces}
+          inside={inside(blocks.indexOf(surfaceBlock))}
+          disabled={busy}
+          onToggle={(face) => actions.surface(surfaceBlock.id, face)}
+        />
+        <p class="readout numeric">{plural(surfaceCount, 'surface')} selected</p>
         <NumberField
           label="Lowest photo height above the ground"
           unit="m"
@@ -379,8 +255,8 @@
           disabled={busy}
           onChange={(min_height) => actions.settings({ min_height })}
         />
-        {#if !mission.settings.faces.length}
-          <p class="callout">Choose at least one surface.</p>
+        {#if !surfaceCount}
+          <p class="callout">Choose at least one surface on the outside of the structure.</p>
         {/if}
       {:else if id === 'camera'}
         <div>
@@ -429,6 +305,12 @@
             <small>photos</small>
           </div>
         </div>
+        {#if tooMany}
+          <p class="callout">
+            About {preview.photos} photos. One flight can take up to {MAX_PHOTOS}: move the camera
+            farther away, lower the overlap or skip some surfaces.
+          </p>
+        {/if}
         <button class="disclosure" aria-expanded={more} onclick={() => (more = !more)}>
           <span>More camera settings</span>
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
@@ -524,20 +406,18 @@
           />
         {/if}
         <p class="tip">Both must be within 300 m of the structure.</p>
-      {:else if id === 'review' && mission.target}
+      {:else if id === 'review' && mission.structure}
         <ul class="summary">
           <li>
             <span>Structure</span>
             <span class="numeric">
-              {metres(mission.target.width)} × {metres(mission.target.depth)} × {metres(
-                mission.target.height,
-              )}
+              {plural(blocks.length, 'block')}, up to {metres(tallest)} tall
             </span>
             <button class="button plain" onclick={() => goTo('shape')}>Edit</button>
           </li>
           <li>
             <span>Surfaces</span>
-            <span>{surfacesSummary(mission.settings.faces)}</span>
+            <span class="numeric">{plural(surfaceCount, 'surface')}</span>
             <button class="button plain" onclick={() => goTo('surfaces')}>Edit</button>
           </li>
           <li>
@@ -560,6 +440,12 @@
             <button class="button plain" onclick={() => goTo('flight')}>Edit</button>
           </li>
         </ul>
+        {#if tooMany}
+          <p class="callout">
+            About {preview.photos} photos is more than one flight can take ({MAX_PHOTOS}). Move the
+            camera farther away, lower the overlap or skip some surfaces.
+          </p>
+        {/if}
         {#if mission.error}<p class="callout error" role="alert">{mission.error}</p>{/if}
       {/if}
     </div>
@@ -653,7 +539,8 @@
   }
   .progress {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     gap: 4px;
     padding: 0 22px 14px;
   }
@@ -701,9 +588,6 @@
     font-size: 15px;
     color: var(--text-secondary);
   }
-  .readout strong {
-    color: var(--text);
-  }
   .fine {
     font-size: 13px;
     color: var(--text-secondary);
@@ -724,40 +608,31 @@
     grid-template-columns: 1fr 1fr;
     gap: 14px 12px;
   }
-  .trace {
-    display: grid;
-    grid-template-columns: 112px 1fr;
-    align-items: center;
-    gap: 14px;
-    padding: 12px;
-    border-radius: var(--radius-m);
-    background: var(--surface-muted);
-  }
-  .trace p {
-    font-size: 14px;
-    color: var(--text-secondary);
-  }
-  .move {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .move .field-label {
-    margin: 0;
-  }
-  .pad {
-    display: flex;
-    gap: 6px;
-  }
-  .pad .icon-button {
-    font-size: 16px;
-    color: var(--accent);
-  }
   .quick {
     display: flex;
     justify-content: center;
-    gap: 4px;
+    gap: 2px;
     margin-top: -8px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--separator);
+    border-radius: 16px;
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--text-on-accent);
   }
   .quick .button {
     min-height: 34px;
@@ -873,7 +748,7 @@
   }
   .coverage li {
     display: grid;
-    grid-template-columns: 52px 1fr 44px;
+    grid-template-columns: 76px 1fr 44px;
     align-items: center;
     gap: 10px;
     font-size: 14px;

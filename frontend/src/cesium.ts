@@ -1,13 +1,15 @@
 import {
-  boxCorners,
   cellCorners,
   cesiumHeading,
   coverageLevel,
   frustumCorners,
   frustumPath,
+  toLocal,
 } from './geo';
 import type { CoverageLevel } from './geo';
-import type { Face, GeoPoint, InspectionPlan, PoseSample, TargetBox } from './inspection';
+import type { LatLon } from './geo';
+import type { Face, GeoPoint, InspectionPlan, PoseSample, Structure } from './inspection';
+import { ALL_FACES, exposedRegions, extent, footprint, regionCorners, rotateToEnu } from './shape';
 import type { Vec3 } from './types';
 
 export interface MapConfig {
@@ -16,6 +18,8 @@ export interface MapConfig {
   ion_token?: string;
   google_api_key?: string;
   initial_view: GeoPoint;
+  /** Whether the BFF can look up building outlines. */
+  building_lookup?: boolean;
 }
 
 export interface MapCallbacks {
@@ -23,6 +27,19 @@ export interface MapCallbacks {
   onReady: () => void;
   onMiss: () => void;
   onError: (message: string) => void;
+  /** A click on a drawn block, and on which of its faces, while no map selection is active. */
+  onShape?: (block: string, face: Face) => void;
+  /**
+   * A block dragged on the map: metres east and north from where the drag
+   * started, reported while moving and once more with `done` when released.
+   */
+  onDrag?: (block: string, east: number, north: number, done: boolean) => void;
+}
+
+/** How the structure is drawn: shaping highlights a block, surfaces shows the chosen faces. */
+export interface StructureView {
+  mode: 'shape' | 'surfaces' | 'plain';
+  selected: string | null;
 }
 
 export type MarkerKind = 'ground' | 'corner' | 'takeoff' | 'landing';
@@ -39,13 +56,22 @@ export interface MissionMapController {
   setPicking: (enabled: boolean) => void;
   setMarkers: (markers: Marker[]) => void;
   /**
-   * Draws the marked box with the chosen faces highlighted and labelled. The
-   * highlights give way to the coverage once a plan is shown.
+   * Draws the structure: the outside of every block, with the selected block or
+   * the chosen surfaces highlighted. It fades once a plan is shown.
    */
-  setTarget: (target: TargetBox | null, faces?: Face[]) => void;
+  setStructure: (structure: Structure | null, view: StructureView) => void;
+  /** Lets clicks select blocks and faces, and drags move blocks. */
+  setInteraction: (options: { select: boolean; drag: boolean }) => void;
+  /** Draws the outline being tapped; `closed` joins its ends. */
+  setDraft: (points: GeoPoint[], closed: boolean) => void;
   setPlan: (plan: InspectionPlan | null) => void;
-  /** Flies the camera to look at the box from a little above and in front. */
-  frame: (target: TargetBox) => void;
+  /** Flies the camera to look at the structure from a little above and in front. */
+  frame: (structure: Structure) => void;
+  /**
+   * Heights of the visible 3D surface straight below high above each point, in
+   * ellipsoid metres; null where nothing was hit.
+   */
+  sampleHeights: (points: LatLon[]) => Promise<(number | null)[]>;
   /** Moves the drone and its camera frustum; null hides them. */
   setPose: (pose: PoseSample | null) => void;
   /**
@@ -98,11 +124,20 @@ export function loadCesium(): Promise<any> {
   return loading;
 }
 
-/** Pick an actual visible Google tile pixel. Sky and overlay entities are not surfaces. */
+/**
+ * Pick an actual visible Google tile pixel. Sky and marker entities are not
+ * surfaces; the translucent structure is looked through, since tapping roof
+ * edges through it is how shapes are traced.
+ */
 export function pickGoogleSurface(scene: any, tileset: any, pixel: any, C: any): GeoPoint | null {
   if (!scene.pickPositionSupported) return null;
   const hit = scene.pick(pixel, 1, 1);
-  if (!hit || hit.primitive !== tileset) return null;
+  if (!hit) return null;
+  if (hit.primitive !== tileset) {
+    if (!isShape(hit) || !scene.drillPick) return null;
+    const below = scene.drillPick(pixel, 8, 1, 1);
+    if (!below.some((item: any) => item?.primitive === tileset)) return null;
+  }
   const world = scene.pickPosition(pixel);
   if (!world || ![world.x, world.y, world.z].every(Number.isFinite)) return null;
   const cartographic = C.Cartographic.fromCartesian(world);
@@ -121,6 +156,17 @@ export function pickGoogleSurface(scene: any, tileset: any, pixel: any, C: any):
   )
     return null;
   return point;
+}
+
+function isShape(hit: any): boolean {
+  return typeof hit?.id?.id === 'string' && hit.id.id.startsWith(SHAPE_ID);
+}
+
+/** The block and face of a picked structure entity, if it is one. */
+export function shapeOf(hit: any): { block: string; face: Face } | null {
+  if (!isShape(hit)) return null;
+  const [, block, face] = hit.id.id.split('|');
+  return ALL_FACES.includes(face) ? { block, face } : null;
 }
 
 /** Transform Rust local ENU positions using the exact origin returned by the planner. */
@@ -199,7 +245,10 @@ export const COVERAGE_COLORS: Record<CoverageLevel, string> = {
 };
 const TARGET_COLOR = '#ffffff';
 const FACE_COLOR = '#0a84ff';
+const SELECTED_COLOR = '#0a84ff';
 const EDGE_COLOR = '#ffd60a';
+/** Entity ids of drawn faces: `shape|<block>|<face>|<n>`. */
+const SHAPE_ID = 'shape|';
 const ROUTE_COLOR = '#0a84ff';
 const VIEWPOINT_COLOR = '#5e5ce6';
 const DRONE_COLOR = '#1d1d1f';
@@ -209,23 +258,8 @@ const MARKER_COLORS: Record<MarkerKind, string> = {
   takeoff: '#30a14e',
   landing: '#0a84ff',
 };
-const FACE_NAMES: Record<Face, string> = {
-  front: 'Front',
-  right: 'Right',
-  back: 'Back',
-  left: 'Left',
-  roof: 'Roof',
-};
 // Cesium rasterises labels glyph by glyph; a system face avoids clipped web-font capitals.
 const LABEL_FONT = '600 14px system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Base corner indices (see `boxCorners`) spanned by each side. */
-const SIDE_CORNERS: Partial<Record<Face, [number, number]>> = {
-  front: [0, 1],
-  right: [1, 2],
-  back: [2, 3],
-  left: [3, 0],
-};
 
 /** One flat-shaded instance per coverage cell, in a single primitive. */
 export function coveragePrimitive(C: any, plan: InspectionPlan): any {
@@ -243,6 +277,8 @@ export function coveragePrimitive(C: any, plan: InspectionPlan): any {
           localToWorld(C, plan.origin, corner),
         );
         const values = new Float64Array(corners.flatMap((p: any) => [p.x, p.y, p.z]));
+        const index = row * face.columns + column;
+        if (face.hidden?.[index]) continue;
         const geometry = new C.Geometry({
           attributes: {
             position: new C.GeometryAttribute({
@@ -258,7 +294,7 @@ export function coveragePrimitive(C: any, plan: InspectionPlan): any {
         instances.push(
           new C.GeometryInstance({
             geometry,
-            attributes: { color: colors[coverageLevel(face.views[row * face.columns + column])] },
+            attributes: { color: colors[coverageLevel(face.views[index])] },
           }),
         );
       }
@@ -296,6 +332,10 @@ export async function createMissionMap(
   let ready = false,
     sawContent = false,
     picking = false;
+  let interaction = { select: false, drag: false };
+  // The structure origin, for turning drags into metres on the ground.
+  let shapeOrigin: GeoPoint | null = null;
+  let dragging: { block: string; start: [number, number]; moved: [number, number] } | null = null;
   const cleanup: (() => void)[] = [];
   let rejectLoading!: () => void;
   const interrupted = new Promise<never>((_, reject) => {
@@ -384,11 +424,66 @@ export async function createMissionMap(
     );
     handler = new C.ScreenSpaceEventHandler(viewer.scene.canvas);
     handler.setInputAction((click: any) => {
-      if (disposed || !ready || !picking) return;
-      const point = pickGoogleSurface(viewer.scene, tileset, click.position, C);
-      if (point) callbacks.onSelect(point);
-      else callbacks.onMiss();
+      if (disposed || !ready) return;
+      if (picking) {
+        const point = pickGoogleSurface(viewer.scene, tileset, click.position, C);
+        if (point) callbacks.onSelect(point);
+        else callbacks.onMiss();
+      } else if (interaction.select) {
+        const shape = pickShape(click.position);
+        if (shape) callbacks.onShape?.(shape.block, shape.face);
+      }
     }, C.ScreenSpaceEventType.LEFT_CLICK);
+    // Faces lie on or just inside the photorealistic mesh, so look through it.
+    const pickShape = (position: any) =>
+      shapeOf(viewer.scene.pick(position, 1, 1)) ??
+      (viewer.scene.drillPick?.(position, 12) ?? [])
+        .map(shapeOf)
+        .find((shape: ReturnType<typeof shapeOf>) => shape !== null) ??
+      null;
+    // Dragging a block moves it across a level plane through the structure's base.
+    const ground = (position: any): [number, number] | null => {
+      if (!shapeOrigin) return null;
+      const origin = C.Cartesian3.fromDegrees(
+        shapeOrigin.longitude,
+        shapeOrigin.latitude,
+        shapeOrigin.height,
+      );
+      const normal = C.Ellipsoid.WGS84.geodeticSurfaceNormal(origin, new C.Cartesian3());
+      const hit = C.IntersectionTests.rayPlane(
+        viewer.camera.getPickRay(position),
+        C.Plane.fromPointNormal(origin, normal),
+      );
+      if (!hit) return null;
+      const at = C.Cartographic.fromCartesian(hit);
+      return toLocal(shapeOrigin, {
+        longitude: C.Math.toDegrees(at.longitude),
+        latitude: C.Math.toDegrees(at.latitude),
+      });
+    };
+    const camera = viewer.scene.screenSpaceCameraController;
+    handler.setInputAction((down: any) => {
+      if (disposed || !ready || picking || !interaction.drag) return;
+      const shape = pickShape(down.position);
+      const start = shape && ground(down.position);
+      if (!shape || !start) return;
+      dragging = { block: shape.block, start, moved: [0, 0] };
+      camera.enableInputs = false;
+    }, C.ScreenSpaceEventType.LEFT_DOWN);
+    handler.setInputAction((move: any) => {
+      if (!dragging) return;
+      const at = ground(move.endPosition);
+      if (!at) return;
+      dragging.moved = [at[0] - dragging.start[0], at[1] - dragging.start[1]];
+      callbacks.onDrag?.(dragging.block, ...dragging.moved, false);
+    }, C.ScreenSpaceEventType.MOUSE_MOVE);
+    handler.setInputAction(() => {
+      if (!dragging) return;
+      const { block, moved } = dragging;
+      dragging = null;
+      camera.enableInputs = true;
+      callbacks.onDrag?.(block, ...moved, true);
+    }, C.ScreenSpaceEventType.LEFT_UP);
     viewer.scene.requestRender();
     if (disposed) throw new Error();
     initialized = true;
@@ -423,15 +518,112 @@ export async function createMissionMap(
     });
   }
   const markerEntities = new Map<string, { key: string; entity: any }>();
-  let targetEntities: any[] = [],
-    faceEntities: any[] = [],
-    targetKey = '';
+  let shapeEntities: any[] = [],
+    shapeKey = '',
+    drawn: [Structure | null, StructureView] = [null, { mode: 'plain', selected: null }],
+    draft: any = null;
   let planned: InspectionPlan | null = null;
   let planEntities: any[] = [];
   let coverage: any = null;
   let drone: any = null,
     frustum: any = null;
   const render = () => viewer.scene.requestRender();
+
+  /** Redraws the structure when it, the view or the planned state changed. */
+  function drawStructure() {
+    const [structure, view] = drawn;
+    const key = JSON.stringify([structure, view, !!planned]);
+    if (key === shapeKey) return;
+    shapeKey = key;
+    for (const entity of shapeEntities) viewer.entities.remove(entity);
+    shapeEntities = [];
+    shapeOrigin = structure?.center ?? null;
+    if (structure) {
+      const ground = structure.center.height;
+      const world = (x: number, y: number, z: number) => {
+        const [east, north] = rotateToEnu(structure.rotation, x, y);
+        return localToWorld(C, structure.center, [east, north, z]);
+      };
+      const labelled = view.mode === 'shape' && structure.blocks.length > 1 && !planned;
+      structure.blocks.forEach((block, index) => {
+        const selected = view.mode === 'shape' && block.id === view.selected;
+        for (const face of ALL_FACES) {
+          const chosen = block.faces.includes(face);
+          const fill = planned
+            ? color(TARGET_COLOR, 0.06)
+            : view.mode === 'surfaces'
+              ? chosen
+                ? color(FACE_COLOR, 0.5)
+                : color(TARGET_COLOR, 0.16)
+              : selected
+                ? color(SELECTED_COLOR, 0.35)
+                : color(TARGET_COLOR, 0.3);
+          exposedRegions(structure.blocks, index, face).forEach((region, n) => {
+            const corners = regionCorners(block, face, region);
+            const id = `${SHAPE_ID}${block.id}|${face}|${n}`;
+            const graphics =
+              face === 'roof'
+                ? {
+                    polygon: {
+                      hierarchy: new C.PolygonHierarchy(corners.map(([x, y, z]) => world(x, y, z))),
+                      height: ground + corners[0][2],
+                      material: fill,
+                    },
+                  }
+                : {
+                    wall: {
+                      positions: [corners[0], corners[1]].map(([x, y, z]) => world(x, y, z)),
+                      minimumHeights: [ground + corners[0][2], ground + corners[1][2]],
+                      maximumHeights: [ground + corners[3][2], ground + corners[2][2]],
+                      material: fill,
+                    },
+                  };
+            shapeEntities.push(viewer.entities.add({ id, ...graphics }));
+            // Chosen surfaces are also outlined, so they show through the mesh around them.
+            if (view.mode === 'surfaces' && chosen && !planned) {
+              const loop = corners.map(([x, y, z]) => world(x, y, z));
+              shapeEntities.push(
+                viewer.entities.add({
+                  polyline: {
+                    positions: [...loop, loop[0]],
+                    width: 3,
+                    arcType: C.ArcType.NONE,
+                    material: color(FACE_COLOR),
+                    depthFailMaterial: color(FACE_COLOR, 0.6),
+                  },
+                }),
+              );
+            }
+          });
+        }
+        // Every edge in one path (some retraced), drawn through the photorealistic mesh.
+        const bottom = footprint(block).map(([x, y]) => world(x, y, block.base));
+        const top = footprint(block).map(([x, y]) => world(x, y, block.base + block.height));
+        const [b0, b1, b2, b3] = bottom,
+          [t0, t1, t2, t3] = top;
+        const edge = selected ? '#ffffff' : EDGE_COLOR;
+        shapeEntities.push(
+          viewer.entities.add({
+            polyline: {
+              positions: [b0, b1, b2, b3, b0, t0, t1, b1, t1, t2, b2, t2, t3, b3, t3, t0],
+              width: selected ? 4 : 2.5,
+              arcType: C.ArcType.NONE,
+              material: color(edge, planned ? 0.4 : 1),
+              depthFailMaterial: color(edge, planned ? 0.15 : 0.45),
+            },
+          }),
+        );
+        if (labelled)
+          shapeEntities.push(
+            viewer.entities.add({
+              position: world(block.x, block.y, block.base + block.height),
+              label: label(`Block ${index + 1}`, -18),
+            }),
+          );
+      });
+    }
+    render();
+  }
 
   function clearPlan() {
     planEntities.forEach((entity) => viewer.entities.remove(entity));
@@ -443,10 +635,14 @@ export async function createMissionMap(
   }
 
   return {
-    frame(target) {
+    frame(structure) {
       if (disposed) return;
-      const centre = localToWorld(C, target.center, [0, 0, target.height / 2]);
-      const size = Math.hypot(target.width, target.depth, target.height);
+      const box = extent(structure);
+      if (!box) return;
+      const [x, y, z] = [0, 1, 2].map((i) => (box.min[i] + box.max[i]) / 2);
+      const [east, north] = rotateToEnu(structure.rotation, x, y);
+      const centre = localToWorld(C, structure.center, [east, north, z]);
+      const size = Math.hypot(...[0, 1, 2].map((i) => box.max[i] - box.min[i]));
       viewer.camera.flyToBoundingSphere(new C.BoundingSphere(centre, size / 2), {
         duration: 1.2,
         offset: new C.HeadingPitchRange(
@@ -455,6 +651,51 @@ export async function createMissionMap(
           Math.max(70, 2.6 * size),
         ),
       });
+    },
+    async sampleHeights(points) {
+      if (disposed || !points.length) return points.map(() => null);
+      const cartographics = points.map((point) =>
+        C.Cartographic.fromDegrees(point.longitude, point.latitude, 0),
+      );
+      try {
+        const sampled = await viewer.scene.sampleHeightMostDetailed(
+          cartographics,
+          viewer.entities.values,
+        );
+        return sampled.map((point: any) =>
+          Number.isFinite(point?.height) ? (point.height as number) : null,
+        );
+      } catch {
+        return points.map(() => null);
+      }
+    },
+    setInteraction(options) {
+      interaction = { ...options };
+      if (!options.drag && dragging) {
+        dragging = null;
+        viewer.scene.screenSpaceCameraController.enableInputs = true;
+      }
+    },
+    setDraft(points, closed) {
+      if (disposed) return;
+      if (draft) viewer.entities.remove(draft);
+      draft = null;
+      if (points.length >= 2) {
+        const positions = points.map((p) =>
+          C.Cartesian3.fromDegrees(p.longitude, p.latitude, p.height),
+        );
+        if (closed) positions.push(positions[0]);
+        draft = viewer.entities.add({
+          polyline: {
+            positions,
+            width: 3,
+            arcType: C.ArcType.NONE,
+            material: color(SELECTED_COLOR),
+            depthFailMaterial: color(SELECTED_COLOR, 0.5),
+          },
+        });
+      }
+      render();
     },
     async search(query) {
       const text = query.trim();
@@ -512,95 +753,16 @@ export async function createMissionMap(
       }
       render();
     },
-    setTarget(target, faces = []) {
+    setStructure(structure, view) {
       if (disposed) return;
-      const key = JSON.stringify([target, faces]);
-      if (key === targetKey) return;
-      targetKey = key;
-      for (const entity of [...targetEntities, ...faceEntities]) viewer.entities.remove(entity);
-      targetEntities = [];
-      faceEntities = [];
-      if (target) {
-        const base = target.center.height,
-          top = base + target.height;
-        const corners = boxCorners(target.width, target.depth, target.rotation).map((corner) =>
-          localToWorld(C, target.center, corner),
-        );
-        targetEntities.push(
-          viewer.entities.add({
-            polygon: {
-              hierarchy: new C.PolygonHierarchy(corners),
-              height: base,
-              extrudedHeight: top,
-              material: color(TARGET_COLOR, planned ? 0.06 : 0.3),
-              outline: false,
-            },
-          }),
-        );
-        // Every edge in one path (some retraced), drawn through the photorealistic mesh.
-        const tops = boxCorners(target.width, target.depth, target.rotation).map(([x, y]) =>
-          localToWorld(C, target.center, [x, y, target.height]),
-        );
-        const [b0, b1, b2, b3] = corners,
-          [t0, t1, t2, t3] = tops;
-        targetEntities.push(
-          viewer.entities.add({
-            polyline: {
-              positions: [b0, b1, b2, b3, b0, t0, t1, b1, t1, t2, b2, t2, t3, b3, t3, t0],
-              width: 2.5,
-              arcType: C.ArcType.NONE,
-              material: color(EDGE_COLOR),
-              depthFailMaterial: color(EDGE_COLOR, 0.45),
-            },
-          }),
-        );
-        const local = boxCorners(target.width, target.depth, target.rotation);
-        for (const face of faces) {
-          const pair = SIDE_CORNERS[face];
-          const graphics = pair
-            ? {
-                wall: {
-                  positions: pair.map((i) => corners[i]),
-                  minimumHeights: [base, base],
-                  maximumHeights: [top, top],
-                  material: color(FACE_COLOR, 0.45),
-                },
-              }
-            : {
-                polygon: {
-                  hierarchy: new C.PolygonHierarchy(corners),
-                  height: top,
-                  material: color(FACE_COLOR, 0.45),
-                },
-              };
-          const [x, y] = pair
-            ? [0, 1].map((k) => (local[pair[0]][k] + local[pair[1]][k]) / 2)
-            : [0, 0];
-          const anchor = localToWorld(C, target.center, [
-            x,
-            y,
-            pair ? target.height / 2 : target.height,
-          ]);
-          faceEntities.push(viewer.entities.add({ ...graphics, show: !planned }));
-          faceEntities.push(
-            viewer.entities.add({
-              position: anchor,
-              label: label(FACE_NAMES[face], 0),
-              show: !planned,
-            }),
-          );
-        }
-      }
-      render();
+      drawn = [structure, view];
+      drawStructure();
     },
     setPlan(plan) {
       if (disposed || plan === planned) return;
       clearPlan();
       planned = plan;
-      // The first target entity is the box; the second is its edge outline.
-      if (targetEntities[0])
-        targetEntities[0].polygon.material = color(TARGET_COLOR, plan ? 0.06 : 0.3);
-      for (const entity of faceEntities) entity.show = !plan;
+      drawStructure();
       if (plan) {
         const world = (local: Vec3) => localToWorld(C, plan.origin, local);
         const positions = plan.reference.map((sample) => world(sample.position));

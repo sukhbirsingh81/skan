@@ -1,18 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Face, GeoPoint, InspectionPlan, PoseSample, TargetBox } from './inspection';
+  import type { Face, GeoPoint, InspectionPlan, PoseSample, Structure } from './inspection';
   import { createMissionMap } from './cesium';
-  import type { MapConfig, Marker, MissionMapController } from './cesium';
+  import type { MapConfig, Marker, MissionMapController, StructureView } from './cesium';
 
   let {
     config,
     markers,
-    target,
-    faces,
+    structure,
+    view,
+    draft,
     plan,
     pose,
     picking,
+    interaction,
     onSelect,
+    onShape,
+    onDrag,
     onReady,
     onError,
     onMiss,
@@ -20,12 +24,16 @@
   }: {
     config: MapConfig;
     markers: Marker[];
-    target: TargetBox | null;
-    faces: Face[];
+    structure: Structure | null;
+    view: StructureView;
+    draft: { points: GeoPoint[]; closed: boolean };
     plan: InspectionPlan | null;
     pose: PoseSample | null;
     picking: boolean;
+    interaction: { select: boolean; drag: boolean };
     onSelect: (point: GeoPoint) => void;
+    onShape: (block: string, face: Face) => void;
+    onDrag: (block: string, east: number, north: number, done: boolean) => void;
     onReady: () => void;
     onError: (message: string) => void;
     onMiss: () => void;
@@ -41,6 +49,8 @@
       config,
       {
         onSelect: (point) => onSelect(point),
+        onShape: (block, face) => onShape(block, face),
+        onDrag: (block, east, north, done) => onDrag(block, east, north, done),
         onReady: () => onReady(),
         onError: (message) => onError(message),
         onMiss: () => onMiss(),
@@ -62,18 +72,21 @@
     };
   });
   $effect(() => controller?.setMarkers(markers));
-  $effect(() => controller?.setTarget(target, faces));
+  $effect(() => controller?.setStructure(structure, view));
+  $effect(() => controller?.setDraft(draft.points, draft.closed));
   $effect(() => controller?.setPlan(plan));
   $effect(() => controller?.setPose(pose));
   $effect(() => controller?.setPicking(picking));
+  $effect(() => controller?.setInteraction(interaction));
 </script>
 
 <div
   class="mission-map"
   class:picking
+  class:movable={interaction.drag && !picking}
   bind:this={element}
   role="region"
-  aria-label="Photorealistic 3D map. Tap visible surfaces to mark the structure and the flight endpoints."
+  aria-label="Photorealistic 3D map. Tap visible surfaces to shape the structure and place the flight endpoints."
 ></div>
 
 <style>
@@ -84,5 +97,8 @@
   }
   .picking :global(canvas) {
     cursor: crosshair;
+  }
+  .movable :global(canvas) {
+    cursor: grab;
   }
 </style>
