@@ -46,14 +46,13 @@ The advanced example routes around a building under altitude-dependent wind and 
 After a mock sign-in (username `demo`, password `demo`), the Google Photorealistic 3D map in Cesium fills the screen. A control centre at the bottom right walks through the inspection one step at a time:
 
 1. Find the structure, by searching or moving the map, and tap the ground beside it.
-2. Tap its top.
-3. Fit the footprint, by tracing three corners or adjusting the box.
-4. Choose the surfaces on an unfolded box.
-5. Choose the lens, the distance and the overlap, with a live estimate of the detail and the number of photos.
-6. Tap takeoff, and landing if it differs.
-7. Review and plan, then play the flight.
+2. Shape it in the **Shape** module from simple blocks: tap a building to take its outline from OpenStreetMap and its heights from the 3D map, or trace a box, draw an outline or cut a part away. Size, raise, stack, duplicate, drag and turn blocks until they cover the structure.
+3. Choose the surfaces by clicking walls and roofs on the map, or with the unfolded box for each block.
+4. Choose the lens, the distance and the overlap, with a live estimate of the detail and the number of photos.
+5. Tap takeoff, and landing if it differs.
+6. Review and plan, then play the flight.
 
-The map shows the route, the photo positions, the per-surface coverage and the drone. A picture-in-picture window shows the simulated view from the drone camera. The planner places viewpoints from the camera footprint, orders them around the structure, connects them with collision-checked legs and times position, heading and gimbal pitch together. See [Inspection planning](docs/INSPECTION.md).
+The map shows the route, the photo positions, the per-surface coverage and the drone. A picture-in-picture window shows the simulated view from the drone camera. The planner places viewpoints from the camera footprint on the outside of each block, sweeps the blocks one after another, connects them with collision-checked legs and times position, heading and gimbal pitch together. See [Inspection planning](docs/INSPECTION.md).
 
 An administrator configures an eligible Cesium ion token or Google Map Tiles API key, plus independently supplied site geometry. An explicit free-space demonstration is available when building data is not configured and is labeled accordingly. The photorealistic map is not silently treated as a collision model. See the [map setup and operator guide](docs/OPERATOR.md).
 

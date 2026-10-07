@@ -8,19 +8,20 @@ The app opens on a sign-in screen. In this prototype sign-in is a mock with one 
 
 The 3D map fills the screen. Everything else floats over it: the logo at the top left, an instruction at the top centre while the map is waiting for a tap, the account button at the top right and the **control centre** at the bottom right. The chevron minimises the control centre to a small pill; tap the pill to bring it back.
 
-The control centre walks through seven steps, one at a time. Only one map selection is active at a time, and the instruction at the top says what the next tap does. The bar under the title shows progress; tap a segment to go back to an earlier step.
+The control centre walks through six steps, one at a time. Only one map selection is active at a time, and the instruction at the top says what the next tap does. The bar under the title shows progress; tap a segment to go back to an earlier step.
 
 1. **Find the structure.** Search for an address or place, or move the map by hand. Then tap the ground right next to the structure. This sets the base height.
-2. **Mark the top.** Tap the highest point of the structure. This sets its height, and the map flies in close.
-3. **Fit the footprint.** Either trace it or adjust it.
-   - **Trace corners:** tap the two corners at the ends of one wall, then any point on the opposite wall. The box takes that width, depth and rotation.
-   - **Adjust:** set the width, depth, height and rotation with the − and + steppers or by typing. The arrows move the box 1 m north, west, south or east.
+2. **Shape the structure.** The **Shape** module builds the structure from blocks: boxes that share one orientation and may touch, overlap or stand on each other. The parts of a block inside another block are never photographed. Its tools:
+   - **Building:** tap a building. Its outline comes from OpenStreetMap (see [Building outlines](#building-outlines-from-openstreetmap)) and is covered with at most twelve blocks; slanted and curved walls become steps. Each block's roof is measured on the 3D map, and a block is split where its roof height changes, so a tower and its hall get their own heights. The mapped height is used where nothing could be measured. Shown when the lookup is on.
+   - **Box:** tap two corners at the ends of one wall, then any point on the opposite wall. Tap them on the roof edge and the box takes that height; otherwise it is 10 m tall. A box traced at an angle to the structure is lined up with it.
+   - **Outline:** tap the corners of the roof edge in order, then the first corner again or **Finish outline**. Right-angled outlines become blocks exactly.
+   - **Cut:** trace a rectangle like a box. It is removed from every block from top to bottom, for courtyards and notches.
 
-   The box, with yellow edges, is both the inspection target and a collision obstacle.
-4. **Choose the surfaces.** Tap the walls and roof on the unfolded box. The chosen surfaces are highlighted and labelled on the map, so **Front**, **Right**, **Back**, **Left** and **Roof** always match what you see. **Lowest photo height** keeps the drone that far above the ground.
-5. **Camera and detail.** Choose the lens (wide, standard or tele), the distance from the surface and the image overlap (light, standard or dense). A live estimate shows the detail in millimetres per pixel, the area each photo covers and about how many photos the inspection needs. **More camera settings** has the exact field of view and overlap, the image width used for the detail estimate, the pause at each photo and the photo shape (4:3, 3:2 or 16:9).
-6. **Takeoff and landing.** Tap where the drone takes off. By default it lands there too; turn off **Land where it took off** to tap a separate landing point. Both must be within 300 m of the structure.
-7. **Review and plan.** Check the summary. **Edit** returns to that step. Then press **Plan inspection**.
+   Select a block in the list or on the map. Set its width, depth, height and how far it is **raised** with the − and + steppers or by typing; move it with the arrows or by dragging it on the map. **Stack on top** adds a smaller block on it, **Duplicate** copies it beside itself and **Delete** removes it. **Turn the whole structure** rotates every block about the structure's origin. A structure can have up to 32 blocks, each below 120 m. The blocks are both the inspection target and collision obstacles.
+3. **Choose the surfaces.** Click walls and roofs on the map to include or skip them; the chosen ones are blue and outlined. **All**, **Walls only**, **Roofs only** and **None** set every block at once, and the unfolded box sets the faces of the block chosen above it. Faces entirely inside the structure are marked **Inside**. **Lowest photo height** keeps the drone that far above the ground.
+4. **Camera and detail.** Choose the lens (wide, standard or tele), the distance from the surface and the image overlap (light, standard or dense). A live estimate shows the detail in millimetres per pixel, the area each photo covers and about how many photos the inspection needs, and warns above the 400 photos one flight can take. **More camera settings** has the exact field of view and overlap, the image width used for the detail estimate, the pause at each photo and the photo shape (4:3, 3:2 or 16:9).
+5. **Takeoff and landing.** Tap where the drone takes off. By default it lands there too; turn off **Land where it took off** to tap a separate landing point. Both must be within 300 m of the structure.
+6. **Review and plan.** Check the summary. **Edit** returns to that step. Then press **Plan inspection**.
 
 The result shows the number of photos, the flight time, the distance and the coverage, overall and for each surface. The map shows:
 
@@ -29,9 +30,9 @@ The result shows the number of photos, the flight time, the distance and the cov
 - the coverage on each surface: green where two or more photos see a part, orange where one does and red where none does
 - the drone with its camera frustum
 
-The **Drone camera** window at the top left shows the simulated view from the drone; its corner button makes it larger. The playback bar at the bottom left plays the flight, and the speed button cycles through 1×, 2×, 5× and 10×. An orange border marks each photo.
+The **Drone camera** window at the top left shows the simulated view from the drone; its corner button makes it larger, and closing it stops its second map viewer until **Drone camera** brings it back. The playback bar at the bottom left plays the flight, and the speed button cycles through 1×, 2×, 5× and 10×. An orange border marks each photo.
 
-**Adjust** returns to the surfaces step and **New inspection** clears everything. Every edit clears the plan, and replies to superseded requests are ignored. Marking the ground again keeps the box's top where it was. A tap on the top that is less than 1 m or more than 120 m above the ground is rejected with an explanation, as are traced corners that are closer than 1 m or more than 150 m apart.
+**Adjust** returns to the surfaces step and **New inspection** clears everything. Every edit clears the plan, and replies to superseded requests are ignored. Marking the ground again keeps the tops of the blocks where they were. Traced corners closer than 1 m or more than 150 m apart, cuts that miss the structure or would remove all of it, and shapes that need more than 32 blocks are rejected with an explanation. The coverage results name each surface by its block number when there are several blocks.
 
 The simulated drone follows the planned pose exactly, with no tracking error. The camera view renders the same map tiles from the drone pose. It is not a sensor model.
 
