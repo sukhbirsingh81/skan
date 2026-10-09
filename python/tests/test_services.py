@@ -30,6 +30,7 @@ def planner():
 @pytest.fixture
 def frontend(tmp_path):
     (tmp_path / "index.html").write_text("<!doctype html>")
+    (tmp_path / "app.css.map").write_text('{"version": 3}')
     (tmp_path / "assets").mkdir()
     (tmp_path / "assets" / "inter-ab12.woff2").write_bytes(b"wOF2")
     (tmp_path / "assets" / "notes.txt").write_text("private")
@@ -175,6 +176,10 @@ def test_bff_serves_exact_assets_and_map_config(frontend, monkeypatch):
     assert index.status_code == 200
     assert index.headers["content-type"].startswith("text/html")
     assert frontend.get("/app.js").status_code == 404
+    source_map = frontend.get("/app.css.map")
+    assert source_map.status_code == 200
+    assert source_map.headers["content-type"] == "application/json"
+    assert frontend.get("/app.js.map").status_code == 404
     assert frontend.get("/../pyproject.toml").status_code == 404
     font = frontend.get("/assets/inter-ab12.woff2")
     assert font.status_code == 200

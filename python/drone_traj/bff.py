@@ -27,6 +27,9 @@ ASSETS = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
+    # Source maps, so browser developer tools can show the original sources.
+    "/app.js.map": ("app.js.map", "application/json"),
+    "/app.css.map": ("app.css.map", "application/json"),
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
 # Fonts and images the bundle references, served by plain file name from `assets/`.
