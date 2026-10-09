@@ -16,6 +16,10 @@ Two sources are supported, chosen with `DRONE_BUILDING_LOOKUP`:
 
 `off` turns the lookup off.
 
+Once the building is found, its `building:part` outlines are fetched too, for
+the bounding box of the building, with their heights and roof tags, so the
+browser can rebuild the building part by part (OSM Simple 3D Buildings).
+
 Map data © OpenStreetMap contributors, available under the Open Database
 License (ODbL). The browser shows that attribution with every outline it uses.
 """
@@ -36,9 +40,38 @@ DEFAULT_OVERPASS = "https://overpass-api.de/api/interpreter"
 DEFAULT_OSM_API = "https://api.openstreetmap.org/api/0.6"
 ATTRIBUTION = "© OpenStreetMap contributors"
 SEARCH_RADIUS = 25.0
-MAX_RESPONSE = 2 * 1024 * 1024
+# A box around a large building in a dense city centre can hold a few megabytes.
+MAX_RESPONSE = 8 * 1024 * 1024
 MAX_POINTS = 2000
 CACHE_SIZE = 256
+MAX_PARTS = 150
+# A part belongs to the building when this share of its corners lies inside or
+# on the building outline, within PART_TOLERANCE metres.
+PART_SHARE = 0.8
+PART_TOLERANCE = 1.0
+COMPASS = {
+    name: index * 22.5
+    for index, name in enumerate(
+        [
+            "N",
+            "NNE",
+            "NE",
+            "ENE",
+            "E",
+            "ESE",
+            "SE",
+            "SSE",
+            "S",
+            "SSW",
+            "SW",
+            "WSW",
+            "W",
+            "WNW",
+            "NW",
+            "NNW",
+        ]
+    )
+}
 TIMEOUT = httpx.Timeout(15.0, connect=4.0)
 # Identifies the software only; no operator details are sent.
 USER_AGENT = "drone-traj building outline lookup"
@@ -71,6 +104,26 @@ def overpass_query(latitude: float, longitude: float) -> str:
     )
 
 
+def ring_box(ring: list[tuple[float, float]], margin: float = 2.0) -> tuple[float, ...]:
+    """West, south, east and north of a ring of (lon, lat), widened by `margin` metres."""
+    lons, lats = [p[0] for p in ring], [p[1] for p in ring]
+    dlat = margin / METRES_PER_DEGREE
+    dlon = dlat / max(math.cos(math.radians(sum(lats) / len(lats))), 0.01)
+    return (min(lons) - dlon, min(lats) - dlat, max(lons) + dlon, max(lats) + dlat)
+
+
+def overpass_parts_query(box: tuple[float, ...]) -> str:
+    """Building parts, as ways or multipolygon relations, in a box, with their geometry."""
+    west, south, east, north = box
+    bbox = f"{south:.7f},{west:.7f},{north:.7f},{east:.7f}"
+    return (
+        "[out:json][timeout:10];"
+        f'(way["building:part"]({bbox});'
+        f'relation["building:part"]["type"="multipolygon"]({bbox}););'
+        "out tags geom;"
+    )
+
+
 def bounding_box(latitude: float, longitude: float) -> str:
     """The OSM API `bbox` (west, south, east, north) reaching the search radius around a point."""
     dlat = SEARCH_RADIUS / METRES_PER_DEGREE
@@ -99,7 +152,7 @@ def from_osm_api(elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
     shaped = []
     for element in elements:
         tags = element.get("tags") or {}
-        if "building" not in tags:
+        if "building" not in tags and "building:part" not in tags:
             continue
         if element.get("type") == "way":
             shaped.append({**element, "geometry": geometry(element)})
@@ -132,6 +185,48 @@ def levels(raw: str | None) -> int | None:
     except ValueError:
         return None
     return value if 0 < value < 300 else None
+
+
+def angle(raw: str | None) -> float | None:
+    """A roof pitch in degrees, between 0 and 90."""
+    value = metres((raw or "").rstrip("°"))
+    return value if value is not None and value < 90 else None
+
+
+def direction(raw: str | None) -> float | None:
+    """A compass direction in degrees from north: a number, or a point such as `NNE`."""
+    text = (raw or "").strip().upper()
+    if text in COMPASS:
+        return COMPASS[text]
+    try:
+        value = float(text.rstrip("°"))
+    except ValueError:
+        return None
+    return value % 360 if math.isfinite(value) else None
+
+
+def roof(tags: dict[str, str]) -> dict[str, Any]:
+    """The roof tags the browser uses to shape the roof."""
+    orientation = (tags.get("roof:orientation") or "").strip().lower()
+    return {
+        "shape": (tags.get("roof:shape") or "").strip().lower() or None,
+        "height": metres(tags.get("roof:height")),
+        "levels": levels(tags.get("roof:levels")),
+        "angle": angle(tags.get("roof:angle")),
+        "direction": direction(tags.get("roof:direction")),
+        "orientation": orientation if orientation in ("along", "across") else None,
+    }
+
+
+def heights(tags: dict[str, str]) -> dict[str, Any]:
+    """Height tags in metres or levels, as mapped; the browser fills in what is missing."""
+    return {
+        "height": metres(tags.get("height")),
+        "min_height": metres(tags.get("min_height")),
+        "levels": levels(tags.get("building:levels")),
+        "min_level": levels(tags.get("building:min_level")),
+        "roof": roof(tags),
+    }
 
 
 def _ring(points: list[dict[str, Any]]) -> list[tuple[float, float]]:
@@ -208,47 +303,128 @@ def _area(points: list[tuple[float, float]]) -> float:
     )
 
 
+def polygons(element: dict[str, Any]) -> list[tuple[list, list[list]]]:
+    """The outer rings of a way or multipolygon relation, each with the holes inside it."""
+    if element.get("type") == "way":
+        ring = _ring(element.get("geometry") or [])
+        return [(ring, [])] if len(ring) >= 3 else []
+    if element.get("type") != "relation":
+        return []
+
+    def rings(role: str) -> list[list[tuple[float, float]]]:
+        return _stitch(
+            [
+                [
+                    (float(p["lon"]), float(p["lat"]))
+                    for p in member.get("geometry") or []
+                    if "lon" in p and "lat" in p
+                ]
+                for member in element.get("members") or []
+                if member.get("role") == role
+            ]
+        )
+
+    outers = [ring for ring in rings("outer") if len(ring) >= 3]
+    found: list[tuple[list, list[list]]] = [(ring, []) for ring in outers]
+    for hole in rings("inner"):
+        if len(hole) < 3:
+            continue
+        lon, lat = hole[0]
+        for ring, holes in found:
+            if _contains(_local(ring, lat, lon)):
+                holes.append(hole)
+                break
+    return found
+
+
+def _usable(ring: list[tuple[float, float]], latitude: float, longitude: float) -> bool:
+    return 3 <= len(ring) <= MAX_POINTS and _area(_local(ring, latitude, longitude)) >= 1.0
+
+
+def _outline(ring: list[tuple[float, float]]) -> list[list[float]]:
+    return [[lon, lat] for lon, lat in ring]
+
+
 def choose(elements: list[dict[str, Any]], latitude: float, longitude: float) -> dict | None:
-    """The building whose outline contains the point, else the nearest, as the API answer."""
+    """The building whose outline contains the point, else the nearest, as the API answer.
+
+    Parts are not included here; see `parts_of`.
+    """
     candidates = []
     for element in elements:
-        if element.get("type") == "way":
-            rings = [_ring(element.get("geometry") or [])]
-        elif element.get("type") == "relation":
-            rings = _stitch(
-                [
-                    [
-                        (float(p["lon"]), float(p["lat"]))
-                        for p in member.get("geometry") or []
-                        if "lon" in p and "lat" in p
-                    ]
-                    for member in element.get("members") or []
-                    if member.get("role") == "outer"
-                ]
-            )
-        else:
+        if "building" not in (element.get("tags") or {}):
             continue
-        for ring in rings:
-            if len(ring) < 3 or len(ring) > MAX_POINTS:
+        for ring, holes in polygons(element):
+            if not _usable(ring, latitude, longitude):
                 continue
             local = _local(ring, latitude, longitude)
-            if _area(local) < 1.0:
-                continue
             inside = _contains(local)
-            candidates.append((0.0 if inside else _distance(local), -_area(local), element, ring))
+            candidates.append(
+                (0.0 if inside else _distance(local), -_area(local), element, ring, holes)
+            )
     if not candidates:
         return None
-    _, _, element, ring = min(candidates, key=lambda c: (c[0], c[1]))
+    _, _, element, ring, holes = min(candidates, key=lambda c: (c[0], c[1]))
     tags = element.get("tags") or {}
     return {
         "id": f"{element.get('type')}/{element.get('id')}",
         "name": tags.get("name"),
-        "outline": [[lon, lat] for lon, lat in ring],
-        "height": metres(tags.get("height")),
-        "min_height": metres(tags.get("min_height")),
-        "levels": levels(tags.get("building:levels")),
+        "outline": _outline(ring),
+        "holes": [_outline(hole) for hole in holes if len(hole) <= MAX_POINTS],
+        **heights(tags),
+        "parts": [],
+        "parts_complete": True,
         "attribution": ATTRIBUTION,
     }
+
+
+def _belongs(ring: list[tuple[float, float]], outline: list[tuple[float, float]]) -> bool:
+    """Whether most corners of a part lie inside, or on, the building outline."""
+    lon, lat = outline[0]
+    local = _local(outline, lat, lon)
+    near = 0
+    for x, y in _local(ring, lat, lon):
+        shifted = [(px - x, py - y) for px, py in local]
+        if _contains(shifted) or _distance(shifted) <= PART_TOLERANCE:
+            near += 1
+    return near >= PART_SHARE * len(ring)
+
+
+def parts_of(building: dict[str, Any], elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The `building:part` outlines that lie within the building, largest first."""
+    outline = [(lon, lat) for lon, lat in building["outline"]]
+    lon, lat = outline[0]
+    limit = 1.2 * _area(_local(outline, lat, lon))
+    found, seen = [], set()
+    for element in elements:
+        tags = element.get("tags") or {}
+        identifier = f"{element.get('type')}/{element.get('id')}"
+        part = (tags.get("building:part") or "").strip().lower()
+        if not part or part == "no" or identifier == building["id"] or identifier in seen:
+            continue
+        seen.add(identifier)
+        rings = polygons(element)
+        for n, (ring, holes) in enumerate(rings):
+            if not _usable(ring, lat, lon) or not _belongs(ring, outline):
+                continue
+            area = _area(_local(ring, lat, lon))
+            if area > limit:
+                continue
+            found.append(
+                (
+                    area,
+                    {
+                        "id": identifier if len(rings) == 1 else f"{identifier}#{n + 1}",
+                        "name": tags.get("name"),
+                        "part": part,
+                        "outline": _outline(ring),
+                        "holes": [_outline(hole) for hole in holes if len(hole) <= MAX_POINTS],
+                        **heights(tags),
+                    },
+                )
+            )
+    found.sort(key=lambda item: -item[0])
+    return [part for _, part in found[:MAX_PARTS]]
 
 
 class FootprintLookup:
@@ -280,30 +456,52 @@ class FootprintLookup:
             if key in self.cache:
                 self.cache.move_to_end(key)
                 return self.cache[key]
-            elements = await self._fetch(latitude, longitude)
+            source, _ = self.source
+            elements = await self._fetch(self._nearby(latitude, longitude))
             found = choose(elements, latitude, longitude)
+            if found is not None:
+                box = ring_box([(lon, lat) for lon, lat in found["outline"]])
+                if not (source == "osm-api" and _within(box, latitude, longitude)):
+                    # The first answer may not reach the far side of a large building.
+                    try:
+                        elements = await self._fetch(self._parts(box))
+                    except web.ApiError:
+                        found["parts_complete"] = False
+                        return found  # not cached, so a later tap tries again
+                found["parts"] = parts_of(found, elements)
             self.cache[key] = found
             if len(self.cache) > CACHE_SIZE:
                 self.cache.popitem(last=False)
             return found
 
-    async def _fetch(self, latitude: float, longitude: float) -> list[dict[str, Any]]:
+    def _nearby(self, latitude: float, longitude: float):
         assert self.source is not None
         source, url = self.source
+        if source == "overpass":
+            return ("post", url, {"data": overpass_query(latitude, longitude)})
+        return ("get", f"{url}/map.json", {"bbox": bounding_box(latitude, longitude)})
+
+    def _parts(self, box: tuple[float, ...]):
+        assert self.source is not None
+        source, url = self.source
+        if source == "overpass":
+            return ("post", url, {"data": overpass_parts_query(box)})
+        return ("get", f"{url}/map.json", {"bbox": ",".join(f"{v:.7f}" for v in box)})
+
+    async def _fetch(self, request: tuple[str, str, dict[str, str]]) -> list[dict[str, Any]]:
+        assert self.source is not None
+        source, _ = self.source
+        method, url, values = request
         try:
             async with httpx.AsyncClient(
                 transport=self.transport,
                 timeout=TIMEOUT,
                 headers={"user-agent": USER_AGENT, "accept": web.JSON},
             ) as client:
-                if source == "overpass":
-                    response = await client.post(
-                        url, data={"data": overpass_query(latitude, longitude)}
-                    )
+                if method == "post":
+                    response = await client.post(url, data=values)
                 else:
-                    response = await client.get(
-                        f"{url}/map.json", params={"bbox": bounding_box(latitude, longitude)}
-                    )
+                    response = await client.get(url, params=values)
         except httpx.TimeoutException as error:
             raise web.ApiError(504, UNAVAILABLE) from error
         except httpx.HTTPError as error:
@@ -320,3 +518,9 @@ class FootprintLookup:
         if not isinstance(elements, list):
             return []
         return elements if source == "overpass" else from_osm_api(elements)
+
+
+def _within(box: tuple[float, ...], latitude: float, longitude: float) -> bool:
+    """Whether a box lies inside the OSM API box already fetched around a point."""
+    west, south, east, north = (float(v) for v in bounding_box(latitude, longitude).split(","))
+    return west <= box[0] and south <= box[1] and box[2] <= east and box[3] <= north
