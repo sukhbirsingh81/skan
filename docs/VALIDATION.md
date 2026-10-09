@@ -62,7 +62,7 @@ The planner tests sample every inspection flight every 0.05 s. They check cleara
 The 55 Python tests check four things:
 
 - **The compiled bindings:** they match the Rust contract.
-- **Both FastAPI services:** each is exercised directly, and the BFF is also tested forwarding to an in-process planner. The tests cover mission and inspection planning, structures of blocks, loopback Host enforcement, body limits, bundled font and image assets, 415 and 405 responses, an unavailable planner and an unreachable planner.
+- **Both FastAPI services:** each is exercised directly, and the BFF is also tested forwarding to an in-process planner. The tests cover mission and inspection planning, structures of blocks, loopback Host enforcement, body limits, bundled font and image assets, the bundled Cesium build and its path checks, source maps, 415 and 405 responses, an unavailable planner and an unreachable planner.
 - **Local settings and map configuration.**
 - **Building outlines:** against fake Overpass and OpenStreetMap API servers: the building under the point, the nearest one otherwise, stitched multipolygons, height tags in metres and feet, the cache, busy and failing servers, and turning the lookup off.
 

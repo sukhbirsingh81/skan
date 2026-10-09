@@ -1,11 +1,22 @@
 import { build } from 'esbuild';
 import { compile } from 'svelte/compiler';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 // The bundle ships inside the drone-traj Python package, which serves it.
 const out = '../python/drone_traj/static';
 await rm(`${out}/assets`, { recursive: true, force: true });
+await rm(`${out}/cesium`, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
+
+// The map renderer is served by the app itself, not a CDN, so blockers and
+// proxies cannot stop it. Its version must match the one `src/cesium.ts` loads.
+const { version } = JSON.parse(await readFile('node_modules/cesium/package.json', 'utf8'));
+if (!(await readFile('src/cesium.ts', 'utf8')).includes(`CESIUM_VERSION = '${version}'`))
+  throw new Error(`src/cesium.ts must load the installed Cesium ${version}.`);
+for (const part of ['Cesium.js', 'Assets', 'ThirdParty', 'Widgets', 'Workers'])
+  await cp(`node_modules/cesium/Build/Cesium/${part}`, `${out}/cesium/${version}/${part}`, {
+    recursive: true,
+  });
 await build({
   entryPoints: ['src/main.ts'],
   bundle: true,

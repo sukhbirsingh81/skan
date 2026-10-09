@@ -87,7 +87,9 @@ export interface CameraViewController {
   destroy: () => void;
 }
 
-const BASE = 'https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/';
+/** The renderer ships with the app (see `build.mjs`) and is served from this versioned path. */
+export const CESIUM_VERSION = '1.147.0';
+const BASE = `/cesium/${CESIUM_VERSION}/`;
 let loading: Promise<any> | null = null;
 
 /** Load the pinned renderer once; a failed load can be retried after reloading the page. */

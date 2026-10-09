@@ -35,6 +35,10 @@ def frontend(tmp_path):
     (tmp_path / "assets" / "inter-ab12.woff2").write_bytes(b"wOF2")
     (tmp_path / "assets" / "notes.txt").write_text("private")
     (tmp_path / "secret.svg").write_text("<svg/>")
+    workers = tmp_path / "cesium" / "1.147.0" / "Workers"
+    workers.mkdir(parents=True)
+    (workers / "createVerticesFromHeightmap.js").write_text("self.onmessage = null;")
+    (tmp_path / "cesium" / "1.147.0" / "notes.md").write_text("private")
     upstream = planner_service.create_app(MissionPlanner.free_space())
     app = bff.create_app("http://127.0.0.1:8081", tmp_path, httpx.ASGITransport(app=upstream))
     with TestClient(app, base_url="http://127.0.0.1:8080") as client:
@@ -186,6 +190,18 @@ def test_bff_serves_exact_assets_and_map_config(frontend, monkeypatch):
     assert font.headers["content-type"] == "font/woff2"
     assert "immutable" in font.headers["cache-control"]
     for path in ["/assets/notes.txt", "/assets/..%2Fsecret.svg", "/assets/.hidden.svg"]:
+        assert frontend.get(path).status_code == 404, path
+    worker = frontend.get("/cesium/1.147.0/Workers/createVerticesFromHeightmap.js")
+    assert worker.status_code == 200
+    assert worker.headers["content-type"].startswith("text/javascript")
+    assert "immutable" in worker.headers["cache-control"]
+    for path in [
+        "/cesium/1.147.0/notes.md",
+        "/cesium/1.147.0/Workers/missing.js",
+        "/cesium/1.147.0/..%2F..%2Findex.html",
+        "/cesium/%2E%2E/index.html",
+        "/cesium/1.147.0/.hidden.js",
+    ]:
         assert frontend.get(path).status_code == 404, path
     assert frontend.get("/api/map-config").json()["configured"] is False
     assert frontend.get("/docs").status_code == 404

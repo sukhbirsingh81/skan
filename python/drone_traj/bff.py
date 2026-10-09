@@ -35,6 +35,19 @@ ASSETS = {
 # Fonts and images the bundle references, served by plain file name from `assets/`.
 MEDIA = {".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png"}
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# The bundled Cesium build, served under /cesium/<version>/ by the file types it contains.
+CESIUM_MEDIA = {
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json",
+    ".wasm": "application/wasm",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".gif": "image/gif",
+    ".svg": "image/svg+xml",
+    ".xml": "application/xml",
+}
+IMMUTABLE = {"cache-control": "max-age=31536000, immutable"}
 TIMEOUT = httpx.Timeout(30.0, connect=2.0)
 
 
@@ -119,8 +132,20 @@ def create_app(
         path = assets / "assets" / name
         if not (SAFE_NAME.fullmatch(name) and media_type and path.is_file()):
             raise web.ApiError(404, "Not found.")
-        return FileResponse(
-            path, media_type=media_type, headers={"cache-control": "max-age=31536000, immutable"}
-        )
+        return FileResponse(path, media_type=media_type, headers=IMMUTABLE)
+
+    @app.get("/cesium/{path:path}", include_in_schema=False)
+    async def cesium(path: str) -> FileResponse:
+        parts = path.split("/")
+        media_type = CESIUM_MEDIA.get(Path(path).suffix.lower())
+        file = assets.joinpath("cesium", *parts)
+        if not (
+            media_type
+            and len(parts) <= 8
+            and all(SAFE_NAME.fullmatch(part) for part in parts)
+            and file.is_file()
+        ):
+            raise web.ApiError(404, "Not found.")
+        return FileResponse(file, media_type=media_type, headers=IMMUTABLE)
 
     return app
