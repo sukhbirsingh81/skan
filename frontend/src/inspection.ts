@@ -9,6 +9,8 @@
  * Every edit increments `version` and clears the plan, so late planner replies
  * for an older request are ignored.
  */
+import { modelBlocks } from './building';
+import type { BuildingModel } from './building';
 import { imageFootprint, stationCount, toLocal, traceFootprint } from './geo';
 import {
   ALL_FACES,
@@ -106,6 +108,12 @@ export type Pick = 'base' | 'building' | 'box' | 'outline' | 'cut' | 'takeoff' |
 export type Tool = 'building' | 'box' | 'outline' | 'cut';
 export type Stage = 'editing' | 'planning' | 'planned' | 'error';
 
+export interface ModelDisplay {
+  show: boolean;
+  blocks: boolean;
+  xray: boolean;
+}
+
 export interface InspectionState {
   readonly stage: Stage;
   readonly version: number;
@@ -121,6 +129,17 @@ export interface InspectionState {
   readonly lookingUp: boolean;
   /** Data source credit for the current shape, when it came from a lookup. */
   readonly credit: string;
+  /** The building reconstructed from OpenStreetMap, when one was looked up. */
+  readonly model: BuildingModel | null;
+  /** The blocks made from the model, which follow it when it is rebuilt. */
+  readonly modelBlocks: readonly string[];
+  /** Whether the model was edited since its blocks were made. */
+  readonly modelChanged: boolean;
+  /** The part and surface of the model being inspected. */
+  readonly modelPart: string | null;
+  readonly modelSurface: string | null;
+  /** What the map shows while shaping: the model, the blocks, and the model over the 3D map. */
+  readonly modelDisplay: ModelDisplay;
   readonly takeoff: GeoPoint | null;
   readonly landing: GeoPoint | null;
   readonly landAtTakeoff: boolean;
@@ -174,6 +193,12 @@ export function createInspection(): InspectionState {
     corners: [],
     lookingUp: false,
     credit: '',
+    model: null,
+    modelBlocks: [],
+    modelChanged: false,
+    modelPart: null,
+    modelSurface: null,
+    modelDisplay: { show: true, blocks: true, xray: false },
     takeoff: null,
     landing: null,
     landAtTakeoff: true,
@@ -235,8 +260,9 @@ function tappedHeight(state: InspectionState, corners: GeoPoint[], ground: numbe
 }
 
 /**
- * Adds footprint rectangles to the structure, standing on the ground, with the
- * given heights. Starts a structure in the given frame when there is none.
+ * Adds footprint rectangles to the structure, standing on the ground or raised
+ * by `bases`, with the given heights. Starts a structure in the given frame when
+ * there is none.
  */
 export function addRectangles(
   state: InspectionState,
@@ -244,6 +270,7 @@ export function addRectangles(
   rectangles: Rectangle[],
   heights: number[],
   credit = '',
+  bases: number[] = [],
 ): InspectionState {
   if (busy(state)) return state;
   const existing = state.structure?.blocks ?? [];
@@ -257,7 +284,7 @@ export function addRectangles(
     clampBlock({
       id: `b${next++}`,
       ...rectangle,
-      base: 0,
+      base: bases[i] ?? 0,
       height: heights[i] ?? DEFAULT_HEIGHT,
       faces: [...ALL_FACES],
     }),
@@ -436,7 +463,13 @@ function changeBlocks(
   if (!structure || busy(state)) return state;
   const blocks = change(structure.blocks);
   if (!blocks.length)
-    return invalidate(state, { structure: null, selected: null, credit: '', ...extra });
+    return invalidate(state, {
+      structure: null,
+      selected: null,
+      credit: '',
+      ...NO_MODEL,
+      ...extra,
+    });
   return invalidate(state, { structure: { ...structure, blocks }, ...extra });
 }
 
@@ -529,10 +562,126 @@ export function deleteBlock(state: InspectionState, id: string): InspectionState
   });
 }
 
-/** Removes every block, to start the shape again. */
+/** Removes every block, and the model, to start the shape again. */
 export function clearStructure(state: InspectionState): InspectionState {
   if (!state.structure || busy(state)) return state;
-  return invalidate(state, { structure: null, selected: null, credit: '' });
+  return invalidate(state, { structure: null, selected: null, credit: '', ...NO_MODEL });
+}
+
+const NO_MODEL = {
+  model: null,
+  modelBlocks: [],
+  modelChanged: false,
+  modelPart: null,
+  modelSurface: null,
+} as const;
+
+/**
+ * Adds a reconstructed building: its blocks join the structure (in its frame,
+ * when there is one) and the model replaces any earlier one. Blocks made from an
+ * earlier model stay, as ordinary blocks.
+ */
+export function addModel(
+  state: InspectionState,
+  model: BuildingModel,
+  credit: string,
+): InspectionState {
+  if (busy(state)) return state;
+  const room = BLOCK_LIMITS.count - (state.structure?.blocks.length ?? 0);
+  const made = modelBlocks(model, room, state.structure ?? undefined);
+  if (!made)
+    return notice(state, `A structure can have at most ${BLOCK_LIMITS.count} blocks.`, {
+      corners: [],
+      lookingUp: false,
+    });
+  return withModel(state, model, made, credit);
+}
+
+/** Adds the model's blocks with `addRectangles` and remembers which they are. */
+function withModel(
+  state: InspectionState,
+  model: BuildingModel,
+  made: NonNullable<ReturnType<typeof modelBlocks>>,
+  credit: string,
+): InspectionState {
+  const first = state.nextBlock;
+  const next = addRectangles(state, made, made.rectangles, made.heights, credit, made.bases);
+  if (next.nextBlock === first) return next;
+  const ids = Array.from({ length: next.nextBlock - first }, (_, i) => `b${first + i}`);
+  return {
+    ...next,
+    model,
+    modelBlocks: ids,
+    modelChanged: false,
+    modelPart: null,
+    modelSurface: null,
+  };
+}
+
+/**
+ * Keeps a model whose blocks were made another way (from heights measured on the
+ * 3D map): the newest `count` blocks are its blocks.
+ */
+export function attachModel(
+  state: InspectionState,
+  model: BuildingModel,
+  count: number,
+): InspectionState {
+  const blocks = state.structure?.blocks ?? [];
+  return {
+    ...state,
+    model,
+    modelBlocks: blocks.slice(Math.max(0, blocks.length - count)).map((block) => block.id),
+    modelChanged: false,
+    modelPart: null,
+    modelSurface: null,
+  };
+}
+
+/** Replaces the model after an edit. The blocks keep their shape until rebuilt. */
+export function editModel(state: InspectionState, model: BuildingModel): InspectionState {
+  if (!state.model || busy(state)) return state;
+  return { ...state, model, modelChanged: true };
+}
+
+/** Chooses the part, and optionally the surface, to inspect in the model panel. */
+export function selectModel(
+  state: InspectionState,
+  part: string | null,
+  surface: string | null = null,
+): InspectionState {
+  if (!state.model) return state;
+  if (part !== null && !state.model.parts.some((p) => p.id === part)) return state;
+  return { ...state, modelPart: part, modelSurface: part === null ? null : surface };
+}
+
+/** Changes what the map shows. Blocks are always shown when there is no model to see. */
+export function setModelDisplay(
+  state: InspectionState,
+  patch: Partial<ModelDisplay>,
+): InspectionState {
+  const display = { ...state.modelDisplay, ...patch };
+  return { ...state, modelDisplay: display };
+}
+
+/** Rebuilds the blocks made from the model so they follow its edits. */
+export function rebuildFromModel(state: InspectionState): InspectionState {
+  const model = state.model;
+  if (!model || busy(state)) return state;
+  const own = new Set(state.modelBlocks);
+  const rest = (state.structure?.blocks ?? []).filter((block) => !own.has(block.id));
+  const base: InspectionState = {
+    ...state,
+    structure: rest.length && state.structure ? { ...state.structure, blocks: rest } : null,
+  };
+  const made = modelBlocks(model, BLOCK_LIMITS.count - rest.length, base.structure ?? undefined);
+  if (!made) return notice(state, `A structure can have at most ${BLOCK_LIMITS.count} blocks.`);
+  const rebuilt = withModel(base, model, made, state.credit);
+  return {
+    ...rebuilt,
+    modelPart: state.modelPart,
+    modelSurface: state.modelSurface,
+  };
 }
 
 /** Include or skip one face of one block. */

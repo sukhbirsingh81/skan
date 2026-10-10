@@ -8,11 +8,16 @@
   import MissionMap from './MissionMap.svelte';
   import PlaybackBar from './PlaybackBar.svelte';
   import type { MapConfig, Marker, MissionMapController } from './cesium';
+  import { buildModel, modelSurfaces, setGroundOffset, updatePart } from './building';
+  import type { BuildingData, BuildingModel } from './building';
+  import { exportName, surfacesGlb, surfacesJson } from './modelExport';
   import {
     DEFAULT_HEIGHT,
     STEPS,
     acceptPlan,
+    addModel,
     addRectangles,
+    attachModel,
     beginLookup,
     beginPick,
     beginPlanning,
@@ -23,6 +28,7 @@
     createInspection,
     deleteBlock,
     duplicateBlock,
+    editModel,
     failLookup,
     failPlanning,
     finishOutline,
@@ -31,11 +37,14 @@
     isStepDone,
     nudgeBlock,
     pickForStep,
+    rebuildFromModel,
     resetInspection,
     rotateStructure,
     selectBlock,
+    selectModel,
     selectPoint,
     setLandAtTakeoff,
+    setModelDisplay,
     setSurfaces,
     stackBlock,
     toggleSurface,
@@ -83,6 +92,15 @@
           ? ('surfaces' as const)
           : ('plain' as const),
     selected: mission.selected,
+    // Blocks can be hidden while shaping, to compare the model with the map alone.
+    hidden: id === 'shape' && !!mission.model && !mission.modelDisplay.blocks,
+  });
+  const surfaces = $derived(mission.model ? modelSurfaces(mission.model) : []);
+  const modelView = $derived({
+    show: mission.modelDisplay.show && (id === 'ground' || id === 'shape'),
+    xray: mission.modelDisplay.xray,
+    part: mission.modelPart,
+    surface: mission.modelSurface,
   });
   const interaction = $derived({
     select: mapReady && (id === 'shape' || id === 'surfaces'),
@@ -195,26 +213,24 @@
       goToStep(step + 1);
   }
 
-  type Outline = {
-    outline: [number, number][];
-    height?: number | null;
-    levels?: number | null;
-    name?: string | null;
-  };
-  const isOutline = (value: unknown): value is Outline =>
+  const isOutline = (value: unknown): value is BuildingData =>
     typeof value === 'object' &&
     value !== null &&
     'outline' in value &&
+    'id' in value &&
+    typeof value.id === 'string' &&
     Array.isArray(value.outline) &&
     value.outline.length >= 3 &&
     value.outline.every(
       (pair: unknown) =>
         Array.isArray(pair) && pair.length === 2 && pair.every((n) => Number.isFinite(n)),
-    );
+    ) &&
+    (!('parts' in value) || Array.isArray(value.parts));
 
   /**
-   * Looks up the building's outline, splits it into blocks and measures each
-   * block's roof on the 3D map, falling back to the mapped height.
+   * Looks up the building, rebuilds it from its OpenStreetMap parts and makes
+   * blocks from them. When OSM has no height for any part, the old way is kept:
+   * the outline is split into blocks whose roofs are measured on the 3D map.
    */
   async function lookUpBuilding(point: GeoPoint) {
     const started = beginLookup(mission);
@@ -240,37 +256,14 @@
         throw new Error(message);
       }
       if (stale() || !mission.base) return;
-      const outline = data.outline.map(([longitude, latitude]) => ({ longitude, latitude }));
-      const room = BLOCK_LIMITS.count - (mission.structure?.blocks.length ?? 0);
-      const shaped = outlineToRectangles(outline, mission.base, mission.structure, room);
-      const frame = { center: shaped.center, rotation: shaped.rotation, blocks: [] };
-      // Measure the roof along each rectangle, and split it where the height changes.
-      const sliced = shaped.rectangles.map((rectangle) => sliceRectangle(rectangle));
-      const points = sliced.flatMap((slices) =>
-        slices.points.map(([x, y]) => fromStructure(frame, x, y)),
-      );
-      const sampled = (await map?.sampleHeights(points)) ?? points.map(() => null);
-      if (stale()) return;
-      let offset = 0;
-      const measured = sliced.map((slices) =>
-        sampled
-          .slice(offset, (offset += slices.points.length))
-          .map((h) => (h === null ? null : h - shaped.center.height))
-          .map((h) => (h !== null && h >= 2 ? h : null)),
-      );
-      let parts = sliced.flatMap((slices, i) => splitByHeight(slices, measured[i]));
-      // Too many pieces to edit: keep the outline's blocks whole, each at its typical height.
-      if (parts.length > Math.min(room, 2 * OUTLINE_BLOCKS))
-        parts = sliced.map((slices, i) => ({
-          rectangle: slices.rectangle,
-          height: median(measured[i].filter((h): h is number => h !== null)),
-        }));
-      const mapped = data.height ?? (data.levels ? data.levels * 3.2 : null);
-      const heights = evenHeights(parts.map((part) => part.height ?? mapped ?? DEFAULT_HEIGHT));
-      const rectangles = parts.map((part) => part.rectangle);
+      const model = buildModel(data, mission.base);
+      if (!model)
+        throw new Error('The mapped outline is too small to use. Draw the shape instead.');
       const credit = `${data.name ? `${data.name}, ` : ''}© OpenStreetMap contributors`;
       const before = mission;
-      update(addRectangles(mission, frame, rectangles, heights, credit));
+      if (model.parts.some((part) => part.sources.height !== 'default'))
+        update(addModel(mission, model, credit));
+      else await measureOnMap(data, model, credit, stale);
       if (!before.structure && mission.structure) map?.frame(mission.structure);
     } catch (error) {
       if (!stale())
@@ -283,6 +276,89 @@
           ),
         );
     }
+  }
+
+  /** Blocks from the outline, each as high as the roof measured on the 3D map above it. */
+  async function measureOnMap(
+    data: BuildingData,
+    model: BuildingModel,
+    credit: string,
+    stale: () => boolean,
+  ) {
+    if (!mission.base) return;
+    const outline = data.outline.map(([longitude, latitude]) => ({ longitude, latitude }));
+    const room = BLOCK_LIMITS.count - (mission.structure?.blocks.length ?? 0);
+    const shaped = outlineToRectangles(outline, mission.base, mission.structure, room);
+    const frame = { center: shaped.center, rotation: shaped.rotation, blocks: [] };
+    // Measure the roof along each rectangle, and split it where the height changes.
+    const sliced = shaped.rectangles.map((rectangle) => sliceRectangle(rectangle));
+    const points = sliced.flatMap((slices) =>
+      slices.points.map(([x, y]) => fromStructure(frame, x, y)),
+    );
+    const sampled = (await map?.sampleHeights(points)) ?? points.map(() => null);
+    if (stale()) return;
+    let offset = 0;
+    const measured = sliced.map((slices) =>
+      sampled
+        .slice(offset, (offset += slices.points.length))
+        .map((h) => (h === null ? null : h - shaped.center.height))
+        .map((h) => (h !== null && h >= 2 ? h : null)),
+    );
+    let parts = sliced.flatMap((slices, i) => splitByHeight(slices, measured[i]));
+    // Too many pieces to edit: keep the outline's blocks whole, each at its typical height.
+    if (parts.length > Math.min(room, 2 * OUTLINE_BLOCKS))
+      parts = sliced.map((slices, i) => ({
+        rectangle: slices.rectangle,
+        height: median(measured[i].filter((h): h is number => h !== null)),
+      }));
+    const heights = evenHeights(parts.map((part) => part.height ?? DEFAULT_HEIGHT));
+    const rectangles = parts.map((part) => part.rectangle);
+    const added = addRectangles(mission, frame, rectangles, heights, credit);
+    // The model takes the tallest measured height, marked as measured on the map.
+    const tallest = Math.max(...heights);
+    const measuredModel: BuildingModel = {
+      ...model,
+      parts: model.parts.map((part) => ({
+        ...part,
+        height: Math.max(part.base + 1, tallest),
+        sources: { ...part.sources, height: 'map' },
+      })),
+    };
+    update(
+      added.nextBlock > mission.nextBlock
+        ? attachModel(added, measuredModel, added.nextBlock - mission.nextBlock)
+        : added,
+    );
+  }
+
+  /** Saves a file the browser built, under `name`. */
+  function save(name: string, type: string, bytes: BlobPart) {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function download(format: 'glb' | 'json') {
+    const model = mission.model;
+    if (!model) return;
+    if (format === 'glb')
+      save(exportName(model, 'glb'), 'model/gltf-binary', surfacesGlb(model, surfaces) as BlobPart);
+    else {
+      const selected = mission.modelSurface ? [mission.modelSurface] : [];
+      const json = JSON.stringify(surfacesJson(model, surfaces, selected), null, 1);
+      save(exportName(model, 'json'), 'application/json', json);
+    }
+  }
+
+  function chooseModel(part: string, surface: string) {
+    update(
+      mission.modelSurface === surface
+        ? selectModel(mission, null)
+        : selectModel(mission, part, surface),
+    );
   }
 
   function chooseShape(block: string, face: Face) {
@@ -379,6 +455,16 @@
       remove: (block) => update(deleteBlock(mission, block)),
       rotate: (rotation) => update(rotateStructure(mission, rotation)),
       clear: () => update(clearStructure(mission)),
+      model: {
+        select: (part, surface = null) => update(selectModel(mission, part, surface)),
+        part: (part, patch) =>
+          mission.model && update(editModel(mission, updatePart(mission.model, part, patch))),
+        ground: (offset) =>
+          mission.model && update(editModel(mission, setGroundOffset(mission.model, offset))),
+        display: (patch) => update(setModelDisplay(mission, patch)),
+        rebuild: () => update(rebuildFromModel(mission)),
+        download,
+      },
     },
     settings: (patch) => update(updateSettings(mission, patch)),
     surface: (block, face) => update(toggleSurface(mission, block, face)),
@@ -430,12 +516,16 @@
       structure={mission.structure}
       {view}
       {draft}
+      model={mission.model}
+      {surfaces}
+      {modelView}
       plan={mission.plan}
       {pose}
       {picking}
       {interaction}
       onSelect={choosePoint}
       onShape={chooseShape}
+      onModel={chooseModel}
       onDrag={dragBlock}
       onReady={() => {
         mapReady = true;

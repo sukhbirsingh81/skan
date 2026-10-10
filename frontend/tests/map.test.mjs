@@ -248,7 +248,16 @@ function fixture() {
         Object.assign(this, options);
       }
     },
-    PerInstanceColorAppearance: class {},
+    PerInstanceColorAppearance: class {
+      constructor(options) {
+        Object.assign(this, options);
+      }
+    },
+    SimplePolylineGeometry: class {
+      constructor(options) {
+        Object.assign(this, options);
+      }
+    },
     ColorGeometryInstanceAttribute: { fromColor: (color) => ({ color }) },
     ComponentDatatype: { DOUBLE: 'double' },
     PrimitiveType: { TRIANGLES: 'triangles' },
@@ -559,6 +568,87 @@ test('a structure is drawn as the outside of its blocks and can be clicked and d
   map.setDraft([], false);
   map.setStructure(null, { mode: 'plain', selected: null });
   assert.equal(calls.entities.size, 0);
+  map.destroy();
+});
+
+test('the building model is drawn per surface, through the map in x-ray, and clickable', async () => {
+  const { sdk, calls, callbacks, tile, scene } = fixture();
+  const chosen = [];
+  const map = await createMissionMap(
+    {},
+    config,
+    { ...callbacks, onModel: (part, surface) => chosen.push([part, surface]) },
+    { cesium: sdk },
+  );
+  tile.tileVisible.fire();
+  scene.postRender.fire();
+  const square = (id, exposed = true) => ({
+    id,
+    part: 'way/7',
+    kind: 'wall',
+    vertices: [
+      [0, 0, 0],
+      [4, 0, 0],
+      [4, 0, 3],
+      [0, 0, 3],
+    ],
+    triangles: [
+      [0, 1, 2],
+      [0, 2, 3],
+    ],
+    outline: [[0, 1, 2, 3]],
+    normal: [0, -1, 0],
+    center: [2, 0, 1.5],
+    area: 12,
+    planar: true,
+    exposed,
+  });
+  const model = { id: 'way/1', origin: initial, parts: [] };
+  const surfaces = [square('way/7|wall|0-0'), square('way/7|wall|0-1', false)];
+  const view = { show: true, xray: false, part: null, surface: null };
+  map.setModel(model, surfaces, view);
+  const drawn = () => [...calls.primitives].filter((p) => p.geometryInstances);
+  const [faces, edges] = drawn();
+  assert.deepEqual(
+    faces.geometryInstances.map((instance) => instance.id),
+    ['model|way/7|wall|0-0', 'model|way/7|wall|0-1'],
+  );
+  const corners = faces.geometryInstances[0].geometry.boundingSphere.positions;
+  assert.deepEqual(corners[2].offset, new Vector(4, 0, 3), 'vertices are ENU from the origin');
+  assert.equal(corners[2].origin.height, initial.height);
+  assert.equal(edges.geometryInstances.length, 2);
+  assert.equal(edges.geometryInstances[0].geometry.positions.length, 5, 'each loop is closed');
+  assert.equal(faces.appearance.renderState, undefined, 'the map hides what lies inside it');
+
+  map.setModel(model, surfaces, view);
+  assert.ok(calls.primitives.has(faces), 'unchanged input is not redrawn');
+  map.setModel(model, surfaces, { ...view, xray: true });
+  assert.equal(calls.primitives.has(faces), false);
+  const [xray] = drawn();
+  assert.equal(xray.appearance.renderState.depthTest.enabled, false, 'x-ray draws over the map');
+
+  // A surface is clicked through the mesh; block faces in front take precedence.
+  map.setInteraction({ select: true, drag: false });
+  const hit = { id: 'model|way/7|wall|0-1', primitive: xray };
+  calls.click({ position: { hit: { primitive: tile }, below: [{ primitive: tile }, hit] } });
+  assert.deepEqual(chosen, [['way/7', 'way/7|wall|0-1']]);
+  // Picking an endpoint looks through the model to the mesh behind it.
+  map.setPicking(true);
+  calls.click({
+    position: { hit, below: [hit, { primitive: tile }], world: new Vector(0.2, 0.8, 530) },
+  });
+  assert.equal(calls.selected.length, 1);
+  map.setPicking(false);
+
+  map.setModel(model, surfaces, { ...view, show: false });
+  assert.equal(drawn().length, 0);
+  map.setModel(model, surfaces, view);
+  map.setPlan(inspectionPlan(initial));
+  assert.equal(
+    drawn().filter((p) => p.geometryInstances[0]?.id?.startsWith('model|')).length,
+    0,
+    'a plan hides the model',
+  );
   map.destroy();
 });
 

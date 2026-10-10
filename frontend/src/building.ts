@@ -89,8 +89,11 @@ const NEAREST: Record<string, RoofShape> = {
   onion: 'dome',
 };
 
-/** Where a value came from: an OSM tag, levels, a typical pitch, a default or the operator. */
-export type Source = 'osm' | 'levels' | 'estimate' | 'default' | 'edited';
+/**
+ * Where a value came from: an OSM tag, levels, a typical pitch, a default, the
+ * operator, or a measurement on the 3D map when OSM had no height at all.
+ */
+export type Source = 'osm' | 'levels' | 'estimate' | 'default' | 'edited' | 'map';
 
 /** Metres per storey when only levels are mapped, as Simple 3D Buildings suggests. */
 export const LEVEL_HEIGHT = 3;
@@ -813,6 +816,7 @@ const PART_RECTANGLES = 3;
 export function modelBlocks(
   model: BuildingModel,
   room: number,
+  frame?: { center: GeoPoint; rotation: number },
 ): {
   center: GeoPoint;
   rotation: number;
@@ -825,14 +829,18 @@ export function modelBlocks(
   const largest = parts.reduce((best, part) =>
     Math.abs(signedArea(part.footprint)) > Math.abs(signedArea(best.footprint)) ? part : best,
   );
-  const rotation = dominantRotation(largest.footprint);
-  const turn = (ring: P2[]) => ring.map(([e, n]) => rotateFromEnu(rotation, e, n));
-  const all = boundingRectangle(parts.flatMap((part) => turn(part.footprint)));
+  const rotation = frame?.rotation ?? dominantRotation(largest.footprint);
+  // Model points relative to the frame's centre, or to the model origin for a new frame.
+  const [oe, on] = frame ? toLocal(frame.center, model.origin) : [0, 0];
+  const turn = (ring: P2[]) => ring.map(([e, n]) => rotateFromEnu(rotation, e + oe, n + on));
+  const all = frame
+    ? { x: 0, y: 0 }
+    : boundingRectangle(parts.flatMap((part) => turn(part.footprint)));
   const [east, north] = rotateToEnu(rotation, all.x, all.y);
-  const center = {
-    ...fromLocal(model.origin, east, north),
-    height: model.origin.height + model.groundOffset,
-  };
+  const ground = model.origin.height + model.groundOffset;
+  const center = frame?.center ?? { ...fromLocal(model.origin, east, north), height: ground };
+  // Heights are above the model's ground; blocks stand on the frame's.
+  const lift = ground - center.height;
   const local = (ring: P2[]) => turn(ring).map(([x, y]) => [x - all.x, y - all.y] as P2);
   const options = parts.map((part) => {
     const ring = local(part.footprint);
@@ -858,10 +866,11 @@ export function modelBlocks(
       heights: number[] = [];
     chosen.forEach((list, i) => {
       const { base, top } = levels(options[i].part);
+      const under = Math.max(0, base + lift);
       for (const rectangle of list) {
         rectangles.push(rectangle);
-        bases.push(base);
-        heights.push(top - base);
+        bases.push(under);
+        heights.push(top + lift - under);
       }
     });
     return { center, rotation, rectangles, bases, heights };
@@ -876,8 +885,9 @@ export function modelBlocks(
       for (let j = 0; j <= ny; j++) {
         const x = r.x - r.width / 2 + (i / nx) * r.width + all.x;
         const y = r.y - r.depth / 2 + (j / ny) * r.depth + all.y;
-        const h = modelHeightAt(model, rotateToEnu(rotation, x, y));
-        if (h !== null) top = Math.max(top, h - model.groundOffset);
+        const [e, n] = rotateToEnu(rotation, x, y);
+        const h = modelHeightAt(model, [e - oe, n - on]);
+        if (h !== null) top = Math.max(top, h + model.origin.height - center.height);
       }
     return top || DEFAULT_PART_HEIGHT;
   });

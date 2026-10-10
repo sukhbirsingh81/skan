@@ -413,3 +413,81 @@ test('steps open in order and start the selection they need', () => {
   assert.equal(canOpenStep(none, ids.indexOf('camera')), false);
   assert.equal(pickForStep(setLandAtTakeoff(state, false), 'flight'), 'landing');
 });
+
+test('a looked-up building model makes blocks that follow it when rebuilt', async () => {
+  const { outputFiles: files } = await build({
+    stdin: {
+      contents: `export * from './src/inspection.ts';
+        export { buildModel, updatePart } from './src/building.ts';
+        export { fromLocal } from './src/geo.ts';`,
+      resolveDir: '.',
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    write: false,
+    platform: 'node',
+  });
+  const m = await import(
+    `data:text/javascript;base64,${Buffer.from(files[0].contents).toString('base64')}`
+  );
+  const ring = (e0, n0, e1, n1) =>
+    [
+      [e0, n0],
+      [e1, n0],
+      [e1, n1],
+      [e0, n1],
+    ].map(([e, n]) => {
+      const { longitude, latitude } = m.fromLocal(ground, e, n);
+      return [longitude, latitude];
+    });
+  const data = {
+    id: 'way/1',
+    outline: ring(0, 0, 10, 20),
+    parts: [
+      { id: 'way/2', outline: ring(0, 0, 10, 14), height: 20 },
+      { id: 'way/3', outline: ring(0, 14, 10, 20), height: 45, min_height: 5 },
+    ],
+  };
+  let state = m.selectPoint(m.beginPick(m.createInspection(), 'base'), ground);
+  const model = m.buildModel(data, state.base);
+  state = m.addModel(state, model, 'Church, © OpenStreetMap contributors');
+  assert.equal(state.structure.blocks.length, 2);
+  assert.deepEqual(state.modelBlocks, ['b1', 'b2']);
+  assert.deepEqual(
+    state.structure.blocks.map((b) => [b.base, b.height]),
+    [
+      [0, 20],
+      [5, 40],
+    ],
+  );
+  assert.equal(state.model, model);
+  assert.equal(state.modelChanged, false);
+
+  // Selecting and display changes leave the plan alone.
+  const version = state.version;
+  state = m.selectModel(state, 'way/3', 'way/3|wall|0-0');
+  state = m.setModelDisplay(state, { xray: true, blocks: false });
+  assert.equal(state.version, version);
+  assert.equal(state.modelPart, 'way/3');
+  assert.equal(m.selectModel(state, 'way/99'), state, 'unknown parts are ignored');
+
+  // A hand-made block stays when the model's blocks are rebuilt.
+  state = m.duplicateBlock(state, 'b1');
+  state = m.editModel(state, m.updatePart(state.model, 'way/3', { offsetHeight: 5 }));
+  assert.equal(state.modelChanged, true);
+  assert.equal(state.structure.blocks[1].height, 40, 'blocks wait for a rebuild');
+  state = m.rebuildFromModel(state);
+  assert.equal(state.modelChanged, false);
+  assert.equal(state.modelPart, 'way/3', 'the inspected part stays chosen');
+  assert.deepEqual(
+    state.structure.blocks.map((b) => b.id),
+    ['b3', 'b4', 'b5'],
+  );
+  assert.equal(state.structure.blocks.find((b) => b.id === 'b5').height, 45);
+  assert.deepEqual(state.modelBlocks, ['b4', 'b5']);
+
+  state = m.clearStructure(state);
+  assert.equal(state.model, null);
+  assert.deepEqual(state.modelBlocks, []);
+});

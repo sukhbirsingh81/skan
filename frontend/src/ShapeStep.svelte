@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type { BlockPatch, Tool } from './inspection';
+  import type { ModelActions } from './ModelPanel.svelte';
 
   export interface ShapeActions {
     tool: (tool: Tool) => void;
@@ -13,10 +14,12 @@
     remove: (id: string) => void;
     rotate: (rotation: number) => void;
     clear: () => void;
+    model: ModelActions;
   }
 </script>
 
 <script lang="ts">
+  import ModelPanel from './ModelPanel.svelte';
   import NumberField from './controls/NumberField.svelte';
   import { LIMITS } from './inspection';
   import type { InspectionState } from './inspection';
@@ -56,7 +59,7 @@
     {
       id: 'building',
       label: 'Building',
-      hint: 'Tap a building on the map. Its outline comes from OpenStreetMap and its height from the 3D map.',
+      hint: 'Tap a building on the map. Its parts, heights and roofs come from OpenStreetMap, and blocks are made from them.',
       icon: 'M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 10h2M14 10h2M8 13h2M14 13h2',
     },
     {
@@ -114,7 +117,7 @@
   <div class="hint" aria-live="polite">
     {#if mission.lookingUp}
       <span class="spinner" aria-hidden="true"></span>
-      <p>Looking up the building and measuring its height…</p>
+      <p>Looking up the building and its parts…</p>
     {:else if activeTool}
       <p>{activeTool.hint}</p>
       <div class="hint-actions">
@@ -131,6 +134,8 @@
     then add, cut or adjust blocks until the shape covers it.
   </p>
 {/if}
+
+<ModelPanel {mission} {busy} actions={actions.model} />
 
 {#if blocks.length}
   <div class="list-header">

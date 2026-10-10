@@ -46,7 +46,7 @@ The advanced example routes around a building under altitude-dependent wind and 
 After a mock sign-in (username `demo`, password `demo`), the Google Photorealistic 3D map in Cesium fills the screen. A control centre at the bottom right walks through the inspection one step at a time:
 
 1. Find the structure, by searching or moving the map, and tap the ground beside it.
-2. Shape it in the **Shape** module from simple blocks: tap a building to take its outline from OpenStreetMap and its heights from the 3D map, or trace a box, draw an outline or cut a part away. Size, raise, stack, duplicate, drag and turn blocks until they cover the structure.
+2. Shape it in the **Shape** module from simple blocks: tap a building to rebuild it from its OpenStreetMap parts, heights and roofs (checked against the 3D map, corrected by hand and exportable as GLB and JSON surfaces) and make blocks from it, or trace a box, draw an outline or cut a part away. Size, raise, stack, duplicate, drag and turn blocks until they cover the structure.
 3. Choose the surfaces by clicking walls and roofs on the map, or with the unfolded box for each block.
 4. Choose the lens, the distance and the overlap, with a live estimate of the detail and the number of photos.
 5. Tap takeoff, and landing if it differs.

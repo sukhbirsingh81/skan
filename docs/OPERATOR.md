@@ -12,7 +12,7 @@ The control centre walks through six steps, one at a time. Only one map selectio
 
 1. **Find the structure.** Search for an address or place, or move the map by hand. Then tap the ground right next to the structure. This sets the base height.
 2. **Shape the structure.** The **Shape** module builds the structure from blocks: boxes that share one orientation and may touch, overlap or stand on each other. The parts of a block inside another block are never photographed. Its tools:
-   - **Building:** tap a building. Its outline comes from OpenStreetMap (see [Building outlines](#building-outlines-from-openstreetmap)) and is covered with at most twelve blocks; slanted and curved walls become steps. Each block's roof is measured on the 3D map, and a block is split where its roof height changes, so a tower and its hall get their own heights. The mapped height is used where nothing could be measured. Shown when the lookup is on.
+   - **Building:** tap a building. It is rebuilt from OpenStreetMap as a [building model](#the-building-model), and blocks are made from the model: up to three per part, from the part's underside to its top, roof included. When a building has more parts than there is room for blocks, its outline is covered instead, each block as high as the model above it. Only when OpenStreetMap has no height for the building at all is each block's roof measured on the 3D map, as before. Shown when the lookup is on (see [Building outlines](#building-outlines-from-openstreetmap)).
    - **Box:** tap two corners at the ends of one wall, then any point on the opposite wall. Tap them on the roof edge and the box takes that height; otherwise it is 10 m tall. A box traced at an angle to the structure is lined up with it.
    - **Outline:** tap the corners of the roof edge in order, then the first corner again or **Finish outline**. Right-angled outlines become blocks exactly.
    - **Cut:** trace a rectangle like a box. It is removed from every block from top to bottom, for courtyards and notches.
@@ -37,6 +37,21 @@ The **Drone camera** window at the top left shows the simulated view from the dr
 The simulated drone follows the planned pose exactly, with no tracking error. The camera view renders the same map tiles from the drone pose. It is not a sensor model.
 
 The planner's decisions, frames, limits and API are described in [Inspection planning](INSPECTION.md).
+
+### The building model
+
+A looked-up building is rebuilt the way OpenStreetMap's [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings) scheme describes it. Each `building:part` is its footprint polygon, with any courtyards, extruded from `min_height` to `height` above the marked ground point and topped with its roof. When a building has parts, only the parts are drawn, never the outline around them; a part that lies wholly inside another one is not drawn either, so no surface is doubled. A building without parts is its outline.
+
+- **Heights.** `height` and `min_height` are used as mapped. Without them, `building:levels` and `building:min_level` count 3 m per storey, with the roof on top. A part with neither is 10 m tall and marked as a default.
+- **Roofs.** Flat, gabled, hipped, skillion, pyramidal and dome roofs are drawn, from `roof:shape`, `roof:height` (or `roof:levels` or `roof:angle`), `roof:direction` and `roof:orientation`. A gabled or hipped ridge runs along the long side of the smallest rectangle around the footprint unless the tags say otherwise. Half-hipped and mansard roofs are drawn hipped, gambrel, saltbox and round roofs gabled, cone roofs pyramidal and onion roofs as a dome; other shapes are drawn flat, and the panel says so. A sloped roof without a mapped height gets a 30° pitch.
+- **Frame.** Everything is in one local east-north-up frame in metres, whose origin is the marked ground point at its ellipsoid height. So the underside of every part is the ground plus `min_height` and its top the ground plus `height`.
+- **Surfaces.** Every wall (one per footprint edge), roof face and underside is a separate surface with its vertices, triangles, outward normal, centre and area. Surfaces against or inside another part are marked as not exposed and drawn faint.
+
+The **Building model** panel in the Shape step lists every part with its OSM id, heights and roof, and says where each value came from (OSM, levels, an estimate, a default or an edit). Choose a part in the list, or click the model on the map, to see its footprint, underside, eaves, top and roof and the clicked surface's id, area, normal and centre. **Raise the part** and **Taller by** correct a part; the roof shape, roof height and the direction its slope faces can be changed too, and **Ground level correction** moves the whole model. Edits change the model only; **Update blocks** rebuilds the blocks made from it, leaving blocks made by hand alone.
+
+To check the model against the 3D map, turn off **Show the blocks**. With **See through the 3D map** off, the map hides the parts of the model that lie inside the real building, so whatever still shows is where the model is too big or too tall. With it on, the whole model is drawn translucent over the map. Only the photorealistic tiles are drawn for this comparison; none of their geometry is read or used to build the model.
+
+**Download GLB** saves the drawn surfaces as a binary glTF file, one node per surface named by its id, with its part, kind, area and normal in the node's `extras`. glTF is y-up, so x is east, y up and z south. **Download surfaces JSON** saves the frame, every part with its heights, sources and offsets, and every surface with its vertices, triangles, outline, normal, centre, area and whether it is exposed. Both carry the frame origin (WGS84 latitude, longitude and ellipsoid height) and the OpenStreetMap attribution, which must stay with the data. A model whose heights were measured on the 3D map says so in its sources (`map`); treat such files as derived from the map provider's content.
 
 ## Administrator: map access
 
@@ -68,7 +83,7 @@ Google tiles provide the visual map. The app does not extract their meshes into 
 
 ### Building outlines from OpenStreetMap
 
-When an operator taps a building in the Shape step, the BFF looks up OpenStreetMap buildings within 25 m of the tapped point and returns the outline that contains it, or the nearest one. The browser turns the outline into blocks. Only the tapped coordinates are sent, with a generic `drone-traj building outline lookup` user agent; no credentials, names or other data leave the machine. The BFF sends one request at a time, caches up to 256 answers in memory and needs outbound HTTPS to the source.
+When an operator taps a building in the Shape step, the BFF looks up OpenStreetMap buildings within 25 m of the tapped point and takes the outline that contains it, or the nearest one. It then fetches the `building:part` outlines in the building's bounding box (a second request, unless the OSM API's first answer already covers the building) and keeps the parts that lie within the outline, with their height and roof tags. If that second request fails, the building comes back with its outline only and the answer is not cached, so tapping again retries. The browser rebuilds the building from the answer. Only the tapped coordinates are sent, with a generic `drone-traj building outline lookup` user agent; no credentials, names or other data leave the machine. The BFF sends one request at a time, caches up to 256 answers in memory and needs outbound HTTPS to the source.
 
 Choose the source with `DRONE_BUILDING_LOOKUP`:
 
@@ -135,7 +150,7 @@ Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs 
 ## Developer contract
 
 - `GET /api/map-config` (BFF only) returns the selected browser credential, initial camera settings and whether the building lookup is on (`building_lookup`). Do not log this response.
-- `GET /api/building-outline?latitude=…&longitude=…` (BFF only) returns the OpenStreetMap building at or nearest to a point: `id`, `name`, `outline` (longitude–latitude pairs, not closed), `height`, `min_height` and `levels` when tagged, and `attribution`. It answers 404 when no building is mapped within 25 m, 503 when the lookup is off or the source is busy, and 502 or 504 when the server cannot be reached.
+- `GET /api/building-outline?latitude=…&longitude=…` (BFF only) returns the OpenStreetMap building at or nearest to a point: `id`, `name`, `outline` (longitude–latitude pairs, not closed), `holes`, `height`, `min_height`, `levels` and `min_level` when tagged, `roof` (`shape`, `height`, `levels`, `angle`, `direction` in compass degrees, `orientation`), `parts` (the same fields for each `building:part` within the outline, plus `part`, largest first, at most 150), `parts_complete` and `attribution`. It answers 404 when no building is mapped within 25 m, 503 when the lookup is off or the source is busy, and 502 or 504 when the server cannot be reached.
 - `POST /api/inspection/plan` plans an inspection; see [Inspection planning](INSPECTION.md) for the request and response.
 - `POST /api/mission/plan` (point-to-point, kept for research use) accepts `{ "takeoff": { "longitude": ..., "latitude": ..., "height": ... }, "landing": { ... } }`. It returns the exact ENU `origin`, time-stamped reference samples, waypoints, distance, duration, geometry coverage and site label. Planning is stateless; the same request yields the same route.
 

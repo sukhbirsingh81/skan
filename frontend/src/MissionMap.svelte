@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { BuildingModel, Surface } from './building';
   import type { Face, GeoPoint, InspectionPlan, PoseSample, Structure } from './inspection';
   import { createMissionMap } from './cesium';
-  import type { MapConfig, Marker, MissionMapController, StructureView } from './cesium';
+  import type { MapConfig, Marker, MissionMapController, ModelView, StructureView } from './cesium';
 
   let {
     config,
@@ -10,12 +11,16 @@
     structure,
     view,
     draft,
+    model,
+    surfaces,
+    modelView,
     plan,
     pose,
     picking,
     interaction,
     onSelect,
     onShape,
+    onModel,
     onDrag,
     onReady,
     onError,
@@ -27,12 +32,16 @@
     structure: Structure | null;
     view: StructureView;
     draft: { points: GeoPoint[]; closed: boolean };
+    model: BuildingModel | null;
+    surfaces: Surface[];
+    modelView: ModelView;
     plan: InspectionPlan | null;
     pose: PoseSample | null;
     picking: boolean;
     interaction: { select: boolean; drag: boolean };
     onSelect: (point: GeoPoint) => void;
     onShape: (block: string, face: Face) => void;
+    onModel: (part: string, surface: string) => void;
     onDrag: (block: string, east: number, north: number, done: boolean) => void;
     onReady: () => void;
     onError: (message: string) => void;
@@ -50,6 +59,7 @@
       {
         onSelect: (point) => onSelect(point),
         onShape: (block, face) => onShape(block, face),
+        onModel: (part, surface) => onModel(part, surface),
         onDrag: (block, east, north, done) => onDrag(block, east, north, done),
         onReady: () => onReady(),
         onError: (message) => onError(message),
@@ -74,6 +84,7 @@
   $effect(() => controller?.setMarkers(markers));
   $effect(() => controller?.setStructure(structure, view));
   $effect(() => controller?.setDraft(draft.points, draft.closed));
+  $effect(() => controller?.setModel(model, surfaces, modelView));
   $effect(() => controller?.setPlan(plan));
   $effect(() => controller?.setPose(pose));
   $effect(() => controller?.setPicking(picking));
