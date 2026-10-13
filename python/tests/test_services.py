@@ -179,7 +179,10 @@ def test_bff_serves_exact_assets_and_map_config(frontend, monkeypatch):
     index = frontend.get("/")
     assert index.status_code == 200
     assert index.headers["content-type"].startswith("text/html")
+    # The page is checked on every load, and a missing file is never stored.
+    assert index.headers["cache-control"] == "no-cache"
     assert frontend.get("/app.js").status_code == 404
+    assert frontend.get("/app.js").headers["cache-control"] == "no-store"
     source_map = frontend.get("/app.css.map")
     assert source_map.status_code == 200
     assert source_map.headers["content-type"] == "application/json"
@@ -188,13 +191,14 @@ def test_bff_serves_exact_assets_and_map_config(frontend, monkeypatch):
     font = frontend.get("/assets/inter-ab12.woff2")
     assert font.status_code == 200
     assert font.headers["content-type"] == "font/woff2"
-    assert "immutable" in font.headers["cache-control"]
+    # Only the asset's own policy: an added no-store would stop the browser caching it.
+    assert font.headers["cache-control"] == "max-age=31536000, immutable"
     for path in ["/assets/notes.txt", "/assets/..%2Fsecret.svg", "/assets/.hidden.svg"]:
         assert frontend.get(path).status_code == 404, path
     worker = frontend.get("/cesium/1.147.0/Workers/createVerticesFromHeightmap.js")
     assert worker.status_code == 200
     assert worker.headers["content-type"].startswith("text/javascript")
-    assert "immutable" in worker.headers["cache-control"]
+    assert worker.headers["cache-control"] == "max-age=31536000, immutable"
     for path in [
         "/cesium/1.147.0/notes.md",
         "/cesium/1.147.0/Workers/missing.js",

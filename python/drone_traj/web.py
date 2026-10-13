@@ -63,7 +63,12 @@ def loopback_host(host: str) -> bool:
 
 
 class LoopbackMiddleware:
-    """Rejects non-loopback Host headers and adds no-store and nosniff headers."""
+    """Rejects non-loopback Host headers and adds nosniff and, by default, no-store.
+
+    A response that sets its own cache policy, such as the versioned renderer
+    files, keeps it: a second `cache-control` header would combine with it and
+    the stricter no-store would win.
+    """
 
     def __init__(self, app: Callable[[Scope, Receive, Send], Awaitable[None]]) -> None:
         self.app = app
@@ -80,7 +85,8 @@ class LoopbackMiddleware:
         async def secured(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = message.setdefault("headers", [])
-                headers.append((b"cache-control", b"no-store"))
+                if not any(key.lower() == b"cache-control" for key, _ in headers):
+                    headers.append((b"cache-control", b"no-store"))
                 headers.append((b"x-content-type-options", b"nosniff"))
             await send(message)
 

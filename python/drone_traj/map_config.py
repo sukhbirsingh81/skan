@@ -39,9 +39,9 @@ def from_values(
     elif google:
         config.update(configured=True, provider="google", google_api_key=google)
     config["initial_view"] = {
-        "longitude": number(longitude, -180.0, 180.0, 11.576124),
-        "latitude": number(latitude, -85.0, 85.0, 48.137154),
-        "height": number(height, -500.0, 10_000.0, 520.0),
+        "longitude": number(longitude, -180.0, 180.0, 11.575770),
+        "latitude": number(latitude, -85.0, 85.0, 48.136450),
+        "height": number(height, -500.0, 10_000.0, 590.0),
     }
     return config
 

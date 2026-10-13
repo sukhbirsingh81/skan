@@ -237,6 +237,12 @@ const VIEWER_OPTIONS = {
   maximumRenderTimeChange: Infinity,
 };
 
+/**
+ * The opening camera: looking north-north-east and down at the initial site from
+ * close by, so few tiles are needed before the first frame.
+ */
+export const INITIAL_CAMERA = { heading: 30, pitch: -30, range: 260 } as const;
+
 /** Tile detail and memory for the main map and for the small camera view. */
 export const TILE_BUDGETS = {
   map: { maximumScreenSpaceError: 16, cacheBytes: 384 * 2 ** 20 },
@@ -443,7 +449,11 @@ export async function createMissionMap(
     const center = config.initial_view;
     viewer.camera.lookAt(
       C.Cartesian3.fromDegrees(center.longitude, center.latitude, center.height),
-      new C.HeadingPitchRange(0.2, -0.9, 750),
+      new C.HeadingPitchRange(
+        C.Math.toRadians(INITIAL_CAMERA.heading),
+        C.Math.toRadians(INITIAL_CAMERA.pitch),
+        INITIAL_CAMERA.range,
+      ),
     );
     viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);
     cleanup.push(

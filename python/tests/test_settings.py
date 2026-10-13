@@ -66,7 +66,7 @@ def test_invalid_camera_settings_use_a_finite_default():
     config = from_values(" ", None, "NaN", "91", "inf")
     assert config["configured"] is False
     assert config["initial_view"] == {
-        "longitude": 11.576124,
-        "latitude": 48.137154,
-        "height": 520.0,
+        "longitude": 11.575770,
+        "latitude": 48.136450,
+        "height": 590.0,
     }

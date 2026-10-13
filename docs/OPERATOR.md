@@ -75,7 +75,7 @@ For direct Google access, configure `DRONE_GOOGLE_MAPS_API_KEY` instead. If both
 
 Google restricts direct Photorealistic 3D Tiles access for covered new or materially modified projects with EEA billing addresses. Changing the city displayed does not change project eligibility. Confirm Google or Cesium account eligibility before relying on either service. [Google EEA availability](https://developers.google.com/maps/comms/eea/map-tiles)
 
-The initial camera opens at Munich. The administrator can set `DRONE_MAP_LONGITUDE`, `DRONE_MAP_LATITUDE` and `DRONE_MAP_HEIGHT` (WGS84 degrees and ellipsoid metres) for another initial site. Operators search for places with Google's geocoder, as the photorealistic tiles require, or navigate directly in the 3D map; no API configuration is exposed to them.
+The initial camera opens on St. Peter in central Munich, aimed at the middle of the church from 260 m away, looking north-north-east and down at 30°. The administrator can set `DRONE_MAP_LONGITUDE`, `DRONE_MAP_LATITUDE` and `DRONE_MAP_HEIGHT` (WGS84 degrees and ellipsoid metres) for another initial site. Operators search for places with Google's geocoder, as the photorealistic tiles require, or navigate directly in the 3D map; no API configuration is exposed to them.
 
 ## Administrator: planning geometry
 

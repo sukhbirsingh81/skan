@@ -48,6 +48,9 @@ CESIUM_MEDIA = {
     ".xml": "application/xml",
 }
 IMMUTABLE = {"cache-control": "max-age=31536000, immutable"}
+# The page and its bundle change with each build: the browser checks them every
+# time and gets a quick 304 when they have not changed.
+REVALIDATE = {"cache-control": "no-cache"}
 TIMEOUT = httpx.Timeout(30.0, connect=2.0)
 
 
@@ -119,7 +122,7 @@ def create_app(
                     404,
                     "The operator UI is missing. Build it with npm --prefix frontend run build.",
                 )
-            return FileResponse(path, media_type=media_type)
+            return FileResponse(path, media_type=media_type, headers=REVALIDATE)
 
         return serve
 
