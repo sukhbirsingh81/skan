@@ -230,7 +230,7 @@
             />
             {#if directed(part)}
               <NumberField
-                label="Slope faces"
+                label={part.direction === null ? 'Slope faces (auto)' : 'Slope faces'}
                 unit="°"
                 value={part.direction ?? 0}
                 step={15}
