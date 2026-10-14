@@ -711,13 +711,13 @@ export async function createMissionMap(
     const edges: any[] = [];
     for (const surface of surfaces) {
       const chosen = surface.id === view.surface;
-      const inPart = surface.part === view.part;
+      const inPart = view.part !== null && surface.parts.includes(view.part);
       const base = chosen
         ? MODEL_COLORS.surface
         : inPart
           ? MODEL_COLORS.part
           : MODEL_COLORS[surface.kind];
-      const alpha = chosen ? 0.75 : !surface.exposed ? 0.12 : view.xray ? 0.45 : 0.85;
+      const alpha = chosen ? 0.75 : view.xray ? 0.45 : 0.85;
       const corners = surface.vertices.map(world);
       faces.push(
         new C.GeometryInstance({
@@ -746,9 +746,7 @@ export async function createMissionMap(
           new C.GeometryInstance({
             geometry: new C.SimplePolylineGeometry({ positions, arcType: C.ArcType.NONE }),
             attributes: {
-              color: C.ColorGeometryInstanceAttribute.fromColor(
-                color(line, surface.exposed ? 0.9 : 0.3),
-              ),
+              color: C.ColorGeometryInstanceAttribute.fromColor(color(line, 0.9)),
             },
           }),
         );

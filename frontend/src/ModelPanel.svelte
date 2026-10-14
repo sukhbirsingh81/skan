@@ -110,7 +110,7 @@
       />
       <Toggle
         label="Show the blocks"
-        detail="The boxes the planner flies around"
+        detail="The boxes the planner flies around for now"
         checked={mission.modelDisplay.blocks}
         onChange={(blocks) => actions.display({ blocks })}
       />
@@ -256,7 +256,9 @@
     {#if surface}
       <dl class="surface facts numeric" aria-label="Selected surface">
         <dt>Surface</dt>
-        <dd>{surface.kind}{surface.exposed ? '' : ', hidden by another part'}</dd>
+        <dd>{surface.kind}</dd>
+        <dt>Parts</dt>
+        <dd class="wrap">{surface.parts.join(', ')}</dd>
         <dt>Id</dt>
         <dd class="wrap">{surface.id}</dd>
         <dt>Area</dt>

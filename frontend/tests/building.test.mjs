@@ -75,7 +75,7 @@ test('a flat building is its footprint extruded from the ground to its height', 
   near(wall(list, [1, 0]).area, 20 * 12, 0.01, 'east wall');
   near(wall(list, [0, 1]).area, 10 * 12, 0.01, 'north wall');
   near(wall(list, [1, 0]).center[0], 10, 0.01);
-  assert.ok(list.every((s) => s.exposed && s.outline.length === 1));
+  assert.ok(list.every((s) => s.outline.length === 1 && s.parts.length === 1));
 });
 
 test('a gabled roof runs along the long side unless tagged across', () => {
@@ -190,22 +190,54 @@ test('parts replace the outline, and parts inside other parts are hidden', () =>
     ],
   );
   const list = surfaces(built);
-  assert.ok(!list.some((s) => s.part === 'way/12'));
-  assert.ok(!list.some((s) => s.part === 'way/1'), 'the outline is not drawn');
-  const floor = list.find((s) => s.kind === 'floor');
-  assert.equal(floor.part, 'way/13');
-  assert.equal(floor.exposed, false, 'it rests on the tower');
-  near(floor.normal[2], -1, 1e-9);
-  // The nave's north wall lies against the tower; the tower's rises above the nave.
+  assert.ok(!list.some((s) => s.parts.includes('way/12')));
+  assert.ok(!list.some((s) => s.parts.includes('way/1')), 'the outline is not drawn');
+  // One shell: the part resting on the tower has no underside left.
+  assert.equal(of(list, 'floor').length, 0);
+  // The nave's north wall lies inside the tower and is gone; the tower's south
+  // wall is left only above the nave's gable.
   const shared = list.filter((s) => s.kind === 'wall' && Math.abs(s.center[1] - 14) < 0.01);
-  assert.deepEqual(shared.map((s) => [s.part, s.exposed]).sort(), [
-    ['way/10', false],
-    ['way/11', true],
-  ]);
+  assert.deepEqual(
+    shared.map((s) => s.parts),
+    [['way/11']],
+  );
+  near(shared[0].area, 10 * 40 - (10 * 14 + 0.5 * 10 * 6), 0.05);
+  // The east walls of nave and tower are one surface.
+  const east = list.filter((s) => s.kind === 'wall' && s.normal[0] > 0.999);
+  assert.equal(east.length, 2, 'the tower and the part on top of it');
+  const joined = east.find((s) => s.parts.length === 2);
+  assert.deepEqual(joined.parts, ['way/10', 'way/11']);
+  near(joined.area, 14 * 14 + 6 * 40, 0.05);
+  assert.equal(joined.outline.length, 1, 'one boundary, with no seam between the parts');
+  // The tower's roof is left around the part standing on it.
+  const towerRoof = of(list, 'roof').find((s) => s.part === 'way/11');
+  near(towerRoof.area, 60 - 8, 0.05);
   // Hiding is re-checked when the operator changes a part.
   const raised = m.updatePart(built, 'way/12', { height: 60 });
   assert.equal(raised.parts[2].hidden, null);
   assert.equal(raised.parts[2].sources.height, 'edited');
+});
+
+test('parts are joined into one shell: overlaps cut, coinciding walls kept once', () => {
+  // A hall and a taller wing over its south side, sharing the south wall's plane.
+  const built = model({ height: 15 }, [
+    { id: 'way/20', outline: ring(rect(0, 0, 10, 10)), height: 10 },
+    { id: 'way/21', outline: ring(rect(0, 0, 10, 4)), height: 15 },
+  ]);
+  assert.ok(built.parts.every((p) => !p.hidden));
+  const list = surfaces(built);
+  const south = list.filter((s) => s.kind === 'wall' && s.normal[1] < -0.999);
+  assert.equal(south.length, 1, 'one surface, not two overlapping ones');
+  near(south[0].area, 10 * 15, 0.05);
+  const hallRoof = of(list, 'roof').find((s) => s.part === 'way/20');
+  near(hallRoof.area, 100 - 40, 0.05);
+  // The wing's north wall shows only above the hall.
+  const step = list.find((s) => s.kind === 'wall' && s.normal[1] > 0.999 && s.part === 'way/21');
+  near(step.area, 10 * 5, 0.05);
+  // The outside of the union: walls of a 10 × 10 block, 15 m high on the first 4 m.
+  const walls = sum(of(list, 'wall').map((s) => s.area));
+  near(walls, 10 * 15 + 2 * (4 * 15 + 6 * 10) + 10 * 10 + 10 * 5, 0.1);
+  near(sum(of(list, 'roof').map((s) => s.area)), 100, 0.05);
 });
 
 test('courtyards get inward-facing walls and leave a hole in the roof', () => {
@@ -332,7 +364,9 @@ test('exports describe the frame, parts and surfaces, and the GLB is well formed
   const jsonLength = view.getUint32(12, true);
   assert.equal(jsonLength % 4, 0);
   const gltf = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLength)));
-  assert.equal(gltf.nodes.length, list.length);
+  assert.equal(gltf.nodes.length, 1, 'one model');
+  assert.equal(gltf.meshes[0].primitives.length, list.length);
+  assert.equal(gltf.meshes[0].primitives[0].extras.surface, list[0].id);
   assert.equal(gltf.accessors.length, 3 * list.length);
   const binLength = view.getUint32(20 + jsonLength, true);
   assert.equal(view.getUint32(24 + jsonLength, true), 0x004e4942);

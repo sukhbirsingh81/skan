@@ -582,7 +582,7 @@ test('the building model is drawn per surface, through the map in x-ray, and cli
   );
   tile.tileVisible.fire();
   scene.postRender.fire();
-  const square = (id, exposed = true) => ({
+  const square = (id) => ({
     id,
     part: 'way/7',
     kind: 'wall',
@@ -601,10 +601,10 @@ test('the building model is drawn per surface, through the map in x-ray, and cli
     center: [2, 0, 1.5],
     area: 12,
     planar: true,
-    exposed,
+    parts: ['way/7'],
   });
   const model = { id: 'way/1', origin: initial, parts: [] };
-  const surfaces = [square('way/7|wall|0-0'), square('way/7|wall|0-1', false)];
+  const surfaces = [square('way/7|wall|0-0'), square('way/7|wall|0-1')];
   const view = { show: true, xray: false, part: null, surface: null };
   map.setModel(model, surfaces, view);
   const drawn = () => [...calls.primitives].filter((p) => p.geometryInstances);

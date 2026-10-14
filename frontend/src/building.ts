@@ -158,10 +158,17 @@ export interface BuildingModel {
 
 export type SurfaceKind = 'wall' | 'roof' | 'floor';
 
+/**
+ * One surface of the building's outer shell. Surfaces of different parts that
+ * lie in one plane and meet are merged into one.
+ */
 export interface Surface {
-  /** `<part>|<kind>|<n>`, stable while the part keeps its shape. */
+  /** `<part>|<kind>|<n>` of its first piece, stable while the parts keep their shape. */
   id: string;
+  /** The part of its first piece. */
   part: string;
+  /** Every part it is made from. */
+  parts: string[];
   kind: SurfaceKind;
   /** East, north and up metres from the model origin (the ground offset included). */
   vertices: Vec3[];
@@ -175,8 +182,6 @@ export interface Surface {
   center: Vec3;
   area: number;
   planar: boolean;
-  /** False when the surface lies against or inside another part, so cannot be seen. */
-  exposed: boolean;
 }
 
 const finite = (value: unknown): value is number =>
@@ -539,14 +544,40 @@ export function roofAt(part: Part, point: P2): number {
  * Surfaces.
  */
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const addV = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scaleV = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+const dotV = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const crossV = (a: Vec3, b: Vec3): Vec3 => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
 const length = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+const unit = (a: Vec3): Vec3 => scaleV(a, 1 / (length(a) || 1));
 
-/** Builds one surface from triangles, welding shared corners and finding its boundary. */
+/** Twice the area vector of a planar polygon (Newell's method). */
+function areaVector(points: Vec3[]): Vec3 {
+  const n: Vec3 = [0, 0, 0];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+    n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+    n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+  });
+  return n;
+}
+
+/** A face of one part before the parts are joined: convex planar polygons facing `outward`. */
+interface Face {
+  id: string;
+  part: string;
+  kind: SurfaceKind;
+  planar: boolean;
+  outward: Vec3;
+  polygons: Vec3[][];
+}
+
+/** Builds one surface from convex polygons, welding shared corners and finding its boundary. */
 class SurfaceBuilder {
   vertices: Vec3[] = [];
   triangles: [number, number, number][] = [];
@@ -564,23 +595,28 @@ class SurfaceBuilder {
   }
 
   /** Adds a triangle, turned so its normal points along `outward`. */
-  triangle(a: Vec3, b: Vec3, c: Vec3, outward?: Vec3) {
+  triangle(a: Vec3, b: Vec3, c: Vec3, outward: Vec3) {
     const n = crossV(sub(b, a), sub(c, a));
     if (length(n) < 1e-9) return;
     const ia = this.vertex(a),
       ib = this.vertex(b),
       ic = this.vertex(c);
     if (ia === ib || ib === ic || ia === ic) return;
-    const flip = outward && n[0] * outward[0] + n[1] * outward[1] + n[2] * outward[2] < 0;
-    this.triangles.push(flip ? [ia, ic, ib] : [ia, ib, ic]);
+    this.triangles.push(dotV(n, outward) < 0 ? [ia, ic, ib] : [ia, ib, ic]);
   }
 
-  polygon(points: Vec3[], outward?: Vec3) {
+  polygon(points: Vec3[], outward: Vec3) {
     for (let k = 1; k + 1 < points.length; k++)
       this.triangle(points[0], points[k], points[k + 1], outward);
   }
 
-  build(id: string, part: string, kind: SurfaceKind, planar: boolean): Surface | null {
+  build(
+    id: string,
+    parts: string[],
+    kind: SurfaceKind,
+    planar: boolean,
+    outward: Vec3,
+  ): Surface | null {
     let area = 0;
     const sum: Vec3 = [0, 0, 0],
       center: Vec3 = [0, 0, 0];
@@ -595,39 +631,57 @@ class SurfaceBuilder {
       }
     }
     if (area < MIN_AREA) return null;
-    const norm = length(sum) || 1;
     return {
       id,
-      part,
+      part: parts[0],
+      parts,
       kind,
       vertices: this.vertices,
       triangles: this.triangles,
       outline: this.loops(),
-      normal: sum.map((v) => v / norm) as Vec3,
-      center: center.map((v) => v / area) as Vec3,
+      normal: length(sum) > 1e-9 ? unit(sum) : unit(outward),
+      center: scaleV(center, 1 / area),
       area,
       planar,
-      exposed: true,
     };
   }
 
-  /** Edges used by one triangle only, chained into loops. */
+  /**
+   * Edges used by one triangle only, chained into loops. An edge is split at
+   * corners of neighbouring triangles that lie on it, so pieces that meet
+   * along an edge cut differently still close up without a seam.
+   */
   private loops(): number[][] {
-    const count = new Map<string, number>();
-    const directed: [number, number][] = [];
+    const pieces: [number, number][] = [];
     for (const [a, b, c] of this.triangles)
       for (const [p, q] of [
         [a, b],
         [b, c],
         [c, a],
       ]) {
-        const key = p < q ? `${p},${q}` : `${q},${p}`;
-        count.set(key, (count.get(key) ?? 0) + 1);
-        directed.push([p, q]);
+        const [pp, pq] = [this.vertices[p], this.vertices[q]];
+        const d = sub(pq, pp);
+        const len2 = dotV(d, d);
+        const on = this.vertices
+          .map((v, k) => {
+            if (k === p || k === q) return null;
+            const t = dotV(sub(v, pp), d) / len2;
+            if (t <= 1e-6 || t >= 1 - 1e-6) return null;
+            return length(sub(v, addV(pp, scaleV(d, t)))) < 2e-3
+              ? ([t, k] as [number, number])
+              : null;
+          })
+          .filter((x): x is [number, number] => x !== null)
+          .sort((x, y) => x[0] - y[0]);
+        const chain = [p, ...on.map(([, k]) => k), q];
+        for (let i = 0; i + 1 < chain.length; i++) pieces.push([chain[i], chain[i + 1]]);
       }
+    const count = new Map<string, number>();
+    const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
+    for (const [p, q] of pieces) count.set(key(p, q), (count.get(key(p, q)) ?? 0) + 1);
     const next = new Map<number, number[]>();
-    for (const [p, q] of directed) {
-      if (count.get(p < q ? `${p},${q}` : `${q},${p}`) !== 1) continue;
+    for (const [p, q] of pieces) {
+      if (count.get(key(p, q)) !== 1) continue;
       next.set(p, [...(next.get(p) ?? []), q]);
     }
     const loops: number[][] = [];
@@ -650,6 +704,13 @@ class SurfaceBuilder {
   }
 }
 
+function buildFace(face: Face, groundOffset: number, id = face.id, parts = [face.part]) {
+  const builder = new SurfaceBuilder();
+  const lift = (p: Vec3): Vec3 => [p[0], p[1], p[2] + groundOffset];
+  for (const polygon of face.polygons) builder.polygon(polygon.map(lift), face.outward);
+  return builder.build(id, parts, face.kind, face.planar, face.outward);
+}
+
 /** Corners along an edge where the roof above the wall changes slope, as fractions of the edge. */
 function breaks(planes: Plane[], a: P2, b: P2): number[] {
   const lines = planes.map((plane) => {
@@ -668,13 +729,25 @@ function breaks(planes: Plane[], a: P2, b: P2): number[] {
   return [...new Set(ts)].sort((x, y) => x - y);
 }
 
-/** Every surface of one part, in the model frame with the ground offset applied. */
-export function partSurfaces(part: Part, groundOffset = 0): Surface[] {
-  const { base, eave, top } = levels(part);
-  const z = (value: number) => value + groundOffset;
-  const surfaces: Surface[] = [];
-  const add = (surface: Surface | null) => surface && surfaces.push(surface);
-  const apex2 = centroid(part.footprint);
+/** The rings of a pointed roof: corner `p` drawn `j` of `rings` steps up towards the apex. */
+function pointedCorner(part: Part, p: P2, j: number): Vec3 {
+  const { eave, top } = levels(part);
+  const apex = centroid(part.footprint);
+  if (part.roof !== 'dome') return j === 0 ? [p[0], p[1], eave] : [apex[0], apex[1], top];
+  const angle = (j / DOME_RINGS) * (Math.PI / 2);
+  const k = Math.cos(angle);
+  return [
+    apex[0] + (p[0] - apex[0]) * k,
+    apex[1] + (p[1] - apex[1]) * k,
+    eave + (top - eave) * Math.sin(angle),
+  ];
+}
+const DOME_RINGS = 4;
+
+/** The faces of one part, heights above the ground. */
+function partFaces(part: Part): Face[] {
+  const { base, top } = levels(part);
+  const faces: Face[] = [];
   const planes = roofPlanes(part);
   const wallTop = (p: P2) => Math.min(...planes.map((plane) => planeAt(plane, p)));
 
@@ -686,47 +759,53 @@ export function partSurfaces(part: Part, groundOffset = 0): Surface[] {
         dy = b[1] - a[1];
       const len = Math.hypot(dx, dy);
       if (len < 1e-6) return;
-      const outward: Vec3 = [dy / len, -dx / len, 0];
-      const builder = new SurfaceBuilder();
       const ts = breaks(planes, a, b);
+      const polygons: Vec3[][] = [];
       for (let k = 0; k + 1 < ts.length; k++) {
         const [p, q] = [ts[k], ts[k + 1]].map((t) => [a[0] + t * dx, a[1] + t * dy] as P2);
-        builder.polygon(
-          [
-            [p[0], p[1], z(base)],
-            [q[0], q[1], z(base)],
-            [q[0], q[1], z(wallTop(q))],
-            [p[0], p[1], z(wallTop(p))],
-          ],
-          outward,
-        );
+        polygons.push([
+          [p[0], p[1], base],
+          [q[0], q[1], base],
+          [q[0], q[1], wallTop(q)],
+          [p[0], p[1], wallTop(p)],
+        ]);
       }
-      add(builder.build(`${part.id}|wall|${r}-${i}`, part.id, 'wall', true));
+      faces.push({
+        id: `${part.id}|wall|${r}-${i}`,
+        part: part.id,
+        kind: 'wall',
+        planar: true,
+        outward: [dy / len, -dx / len, 0],
+        polygons,
+      });
     });
   });
 
   // The roof.
   if (pointed(part)) {
-    const apex: Vec3 = [apex2[0], apex2[1], z(top)];
-    const rings = part.roof === 'dome' ? 4 : 1;
+    const apex = centroid(part.footprint);
+    const rings = part.roof === 'dome' ? DOME_RINGS : 1;
     part.footprint.forEach((a, i) => {
       const b = part.footprint[(i + 1) % part.footprint.length];
-      const builder = new SurfaceBuilder();
-      const at = (p: P2, j: number): Vec3 => {
-        if (part.roof !== 'dome') return j === 0 ? [p[0], p[1], z(eave)] : apex;
-        const angle = (j / rings) * (Math.PI / 2);
-        const k = Math.cos(angle);
-        return [
-          apex2[0] + (p[0] - apex2[0]) * k,
-          apex2[1] + (p[1] - apex2[1]) * k,
-          z(eave + (top - eave) * Math.sin(angle)),
-        ];
-      };
-      const mid: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const out: Vec3 = [mid[0] - apex2[0], mid[1] - apex2[1], 0.5];
+      const polygons: Vec3[][] = [];
       for (let j = 0; j < rings; j++)
-        builder.polygon([at(a, j), at(b, j), at(b, j + 1), at(a, j + 1)], out);
-      add(builder.build(`${part.id}|roof|${i}`, part.id, 'roof', part.roof !== 'dome'));
+        polygons.push(
+          [
+            pointedCorner(part, a, j),
+            pointedCorner(part, b, j),
+            pointedCorner(part, b, j + 1),
+            pointedCorner(part, a, j + 1),
+          ].filter((p, k, all) => k === 0 || length(sub(p, all[k - 1])) > 1e-9),
+        );
+      const mid: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      faces.push({
+        id: `${part.id}|roof|${i}`,
+        part: part.id,
+        kind: 'roof',
+        planar: part.roof !== 'dome',
+        outward: unit([mid[0] - apex[0], mid[1] - apex[1], Math.max(0.5, top - base)]),
+        polygons,
+      });
     });
   } else {
     const { points, triangles } = triangulate(part.footprint, part.holes);
@@ -735,65 +814,262 @@ export function partSurfaces(part: Part, groundOffset = 0): Surface[] {
       const limits: HalfPlane[] = planes
         .filter((_, j) => j !== k)
         .map((other) => [plane[0] - other[0], plane[1] - other[1], plane[2] - other[2]]);
-      const builder = new SurfaceBuilder();
+      const polygons: Vec3[][] = [];
       for (const [ia, ib, ic] of triangles) {
         let piece: P2[] = [points[ia], points[ib], points[ic]];
         for (const limit of limits) {
           piece = clipConvex(piece, limit);
           if (piece.length < 3) break;
         }
-        if (piece.length < 3) continue;
-        builder.polygon(
-          piece.map(([x, y]) => [x, y, z(planeAt(plane, [x, y]))] as Vec3),
-          [0, 0, 1],
-        );
+        if (piece.length >= 3)
+          polygons.push(piece.map(([x, y]) => [x, y, planeAt(plane, [x, y])] as Vec3));
       }
-      add(builder.build(`${part.id}|roof|${k}`, part.id, 'roof', true));
+      faces.push({
+        id: `${part.id}|roof|${k}`,
+        part: part.id,
+        kind: 'roof',
+        planar: true,
+        outward: unit([-plane[0], -plane[1], 1]),
+        polygons,
+      });
     });
   }
 
   // The underside of a part that does not reach the ground.
   if (base > 0.3) {
     const { points, triangles } = triangulate(part.footprint, part.holes);
-    const builder = new SurfaceBuilder();
-    for (const [ia, ib, ic] of triangles)
-      builder.triangle(
-        [...points[ia], z(base)],
-        [...points[ib], z(base)],
-        [...points[ic], z(base)],
-        [0, 0, -1],
-      );
-    add(builder.build(`${part.id}|floor|0`, part.id, 'floor', true));
+    faces.push({
+      id: `${part.id}|floor|0`,
+      part: part.id,
+      kind: 'floor',
+      planar: true,
+      outward: [0, 0, -1],
+      polygons: triangles.map((t) => t.map((i) => [...points[i], base] as Vec3)),
+    });
   }
-  return surfaces;
+  return faces.filter((face) => face.polygons.length);
 }
 
-/** Whether a point lies inside a part's volume. */
-function inside(part: Part, [x, y, h]: Vec3): boolean {
+/** Every surface of one part on its own, in the model frame with the ground offset applied. */
+export function partSurfaces(part: Part, groundOffset = 0): Surface[] {
+  return partFaces(part)
+    .map((face) => buildFace(face, groundOffset))
+    .filter((surface): surface is Surface => surface !== null);
+}
+
+/** A convex column of a part's volume: a footprint piece from the underside up to one roof plane. */
+interface Cell {
+  polygon: P2[];
+  base: number;
+  top: Plane;
+  min: Vec3;
+  max: Vec3;
+}
+
+function cell(polygon: P2[], base: number, top: Plane): Cell {
+  const ccw = orient(polygon, true);
+  const xs = ccw.map((p) => p[0]),
+    ys = ccw.map((p) => p[1]),
+    zs = ccw.map((p) => planeAt(top, p));
+  return {
+    polygon: ccw,
+    base,
+    top,
+    min: [Math.min(...xs), Math.min(...ys), base],
+    max: [Math.max(...xs), Math.max(...ys), Math.max(...zs)],
+  };
+}
+
+/** A part's volume as convex columns, which together fill it exactly. */
+export function partCells(part: Part): Cell[] {
   const { base } = levels(part);
-  if (h < base || !covers(part.footprint, part.holes, [x, y])) return false;
-  return h <= roofAt(part, [x, y]);
+  if (pointed(part)) {
+    const rings = part.roof === 'dome' ? DOME_RINGS : 1;
+    return part.footprint.flatMap((a, i) => {
+      const b = part.footprint[(i + 1) % part.footprint.length];
+      const cells: Cell[] = [];
+      for (let j = 0; j < rings; j++) {
+        const corners = [
+          pointedCorner(part, a, j),
+          pointedCorner(part, b, j),
+          pointedCorner(part, b, j + 1),
+          pointedCorner(part, a, j + 1),
+        ];
+        const n = areaVector(corners);
+        if (Math.abs(n[2]) < 1e-9) continue;
+        // The plane through the ring's corners: z = a·x + b·y + c.
+        const plane: Plane = [-n[0] / n[2], -n[1] / n[2], 0];
+        plane[2] = corners[0][2] - plane[0] * corners[0][0] - plane[1] * corners[0][1];
+        const polygon = corners
+          .map(([x, y]) => [x, y] as P2)
+          .filter(
+            (p, k, all) => k === 0 || Math.hypot(p[0] - all[k - 1][0], p[1] - all[k - 1][1]) > 1e-9,
+          );
+        if (polygon.length >= 3) cells.push(cell(polygon, base, plane));
+      }
+      return cells;
+    });
+  }
+  const planes = roofPlanes(part);
+  const { points, triangles } = triangulate(part.footprint, part.holes);
+  return triangles.flatMap(([ia, ib, ic]) =>
+    planes.flatMap((plane, k) => {
+      let piece: P2[] = [points[ia], points[ib], points[ic]];
+      for (const [j, other] of planes.entries()) {
+        if (j === k) continue;
+        piece = clipConvex(piece, [plane[0] - other[0], plane[1] - other[1], plane[2] - other[2]]);
+        if (piece.length < 3) return [];
+      }
+      return Math.abs(signedArea(piece)) > 1e-9 ? [cell(piece, base, plane)] : [];
+    }),
+  );
+}
+
+/** A surface counts as inside another part when the air just outside it is. */
+const OUTSIDE = 0.25;
+/** Coinciding surfaces of two parts facing the same way are kept once. */
+const COINCIDENT = 0.02;
+
+/**
+ * The parts of a convex planar polygon that are not covered by any of the
+ * cells, testing the points `offset` metres along its normal. Everything is
+ * done in the polygon's plane, where each cell is a set of half-planes.
+ */
+function uncovered(polygon: Vec3[], normal: Vec3, cells: Cell[], offset: number): Vec3[][] {
+  let longest = 0;
+  polygon.forEach((p, i) => {
+    const d = length(sub(polygon[(i + 1) % polygon.length], p));
+    if (d > length(sub(polygon[(longest + 1) % polygon.length], polygon[longest]))) longest = i;
+  });
+  const origin = polygon[0];
+  const e1 = unit(sub(polygon[(longest + 1) % polygon.length], polygon[longest]));
+  const e2 = crossV(normal, e1);
+  const probe = addV(origin, scaleV(normal, offset));
+  const toPlane = (p: Vec3): P2 => [dotV(sub(p, origin), e1), dotV(sub(p, origin), e2)];
+  const fromPlane = ([u, v]: P2): Vec3 => addV(origin, addV(scaleV(e1, u), scaleV(e2, v)));
+  // A linear condition A·p + c <= 0 on the shifted points, in plane coordinates.
+  const linear = (a: Vec3, c: number): HalfPlane => [dotV(a, e1), dotV(a, e2), dotV(a, probe) + c];
+  const lo = polygon.reduce((m, p) => m.map((v, i) => Math.min(v, p[i])) as Vec3, [
+    Infinity,
+    Infinity,
+    Infinity,
+  ] as Vec3);
+  const hi = polygon.reduce((m, p) => m.map((v, i) => Math.max(v, p[i])) as Vec3, [
+    -Infinity,
+    -Infinity,
+    -Infinity,
+  ] as Vec3);
+  const reach = Math.abs(offset) + 1e-3;
+  let pieces: P2[][] = [polygon.map(toPlane)];
+  for (const c of cells) {
+    if ([0, 1, 2].some((i) => c.min[i] > hi[i] + reach || c.max[i] < lo[i] - reach)) continue;
+    const limits: HalfPlane[] = [
+      linear([0, 0, -1], c.base),
+      linear([-c.top[0], -c.top[1], 1], -c.top[2]),
+    ];
+    c.polygon.forEach((p, i) => {
+      const q = c.polygon[(i + 1) % c.polygon.length];
+      const [ex, ey] = [q[0] - p[0], q[1] - p[1]];
+      limits.push(linear([ey, -ex, 0], -ey * p[0] + ex * p[1]));
+    });
+    const next: P2[][] = [];
+    for (const piece of pieces) {
+      let covered = piece;
+      for (const limit of limits) {
+        covered = clipConvex(covered, limit);
+        if (covered.length < 3) break;
+      }
+      if (covered.length < 3 || Math.abs(signedArea(covered)) < 1e-6) {
+        next.push(piece);
+        continue;
+      }
+      // Split off what lies outside each condition in turn; the rest is covered.
+      let rest = piece;
+      for (const [a, b, k] of limits) {
+        const out = clipConvex(rest, [-a, -b, -k]);
+        if (out.length >= 3 && Math.abs(signedArea(out)) > 1e-6) next.push(out);
+        rest = clipConvex(rest, [a, b, k]);
+        if (rest.length < 3) break;
+      }
+    }
+    pieces = next;
+    if (!pieces.length) break;
+  }
+  return pieces.map((piece) => piece.map(fromPlane));
+}
+
+/** Joins faces that lie in one plane and meet, so the shell has one surface per flat region. */
+function mergeCoplanar(faces: Face[]): Face[][] {
+  const planes = faces.map((face) => {
+    const n = unit(face.polygons.reduce((sum, p) => addV(sum, areaVector(p)), [0, 0, 0] as Vec3));
+    const oriented = dotV(n, face.outward) < 0 ? scaleV(n, -1) : n;
+    const all = face.polygons.flat();
+    const lo = all.reduce((m, p) => m.map((v, i) => Math.min(v, p[i])) as Vec3, [
+      Infinity,
+      Infinity,
+      Infinity,
+    ] as Vec3);
+    const hi = all.reduce((m, p) => m.map((v, i) => Math.max(v, p[i])) as Vec3, [
+      -Infinity,
+      -Infinity,
+      -Infinity,
+    ] as Vec3);
+    return { n: oriented, d: dotV(oriented, all[0]), lo, hi };
+  });
+  const parent = faces.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let i = 0; i < faces.length; i++)
+    for (let j = i + 1; j < faces.length; j++) {
+      const [a, b] = [planes[i], planes[j]];
+      if (!faces[i].planar || !faces[j].planar || faces[i].kind !== faces[j].kind) continue;
+      if (dotV(a.n, b.n) < 0.9995 || Math.abs(a.d - b.d) > 0.05) continue;
+      if ([0, 1, 2].some((k) => a.lo[k] > b.hi[k] + 0.05 || b.lo[k] > a.hi[k] + 0.05)) continue;
+      parent[find(j)] = find(i);
+    }
+  const groups = new Map<number, Face[]>();
+  faces.forEach((face, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), face]));
+  return [...groups.values()];
 }
 
 /**
- * Every surface of the drawn parts. A surface whose centre, stepped a little
- * outwards, falls inside another part is marked as not exposed: it is a shared
- * wall or covered roof that no camera can see.
+ * The building as one model: the outer shell of all drawn parts together.
+ * What lies inside another part (shared walls, roofs under a tower, the
+ * overlap of two parts) is cut away, surfaces of two parts that coincide are
+ * kept once, and neighbouring surfaces in one plane are merged.
  */
 export function modelSurfaces(model: BuildingModel): Surface[] {
   const parts = drawnParts(model);
-  return parts.flatMap((part) =>
-    partSurfaces(part, model.groundOffset).map((surface) => {
-      const probe: Vec3 = [
-        surface.center[0] + 0.3 * surface.normal[0],
-        surface.center[1] + 0.3 * surface.normal[1],
-        surface.center[2] - model.groundOffset + 0.3 * surface.normal[2],
-      ];
-      const exposed =
-        probe[2] > 0.05 && !parts.some((other) => other !== part && inside(other, probe));
-      return exposed ? surface : { ...surface, exposed };
-    }),
-  );
+  const cells = parts.map(partCells);
+  const shell: Face[] = [];
+  parts.forEach((part, i) => {
+    for (const face of partFaces(part)) {
+      const polygons: Vec3[][] = [];
+      for (const polygon of face.polygons) {
+        const n = areaVector(polygon);
+        if (length(n) < 1e-9) continue;
+        const normal = unit(dotV(n, face.outward) < 0 ? scaleV(n, -1) : n);
+        let pieces = [polygon];
+        parts.forEach((_, j) => {
+          if (j === i) return;
+          pieces = pieces.flatMap((piece) => uncovered(piece, normal, cells[j], OUTSIDE));
+          if (j < i)
+            pieces = pieces.flatMap((piece) => uncovered(piece, normal, cells[j], -COINCIDENT));
+        });
+        polygons.push(...pieces);
+      }
+      if (polygons.length) shell.push({ ...face, polygons });
+    }
+  });
+  return mergeCoplanar(shell)
+    .map((group) =>
+      buildFace(
+        { ...group[0], polygons: group.flatMap((face) => face.polygons) },
+        model.groundOffset,
+        group[0].id,
+        [...new Set(group.map((face) => face.part))],
+      ),
+    )
+    .filter((surface): surface is Surface => surface !== null);
 }
 
 /** Highest point of the drawn model above a footprint point, or null outside it. */

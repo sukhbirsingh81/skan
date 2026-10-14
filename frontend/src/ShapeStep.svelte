@@ -42,6 +42,8 @@
   } = $props();
 
   const busy = $derived(mission.stage === 'planning' || mission.lookingUp);
+  // With a building model, the blocks are only the planner's working copy of it.
+  const blocksHidden = $derived(!!mission.model && !mission.modelDisplay.blocks);
   const blocks = $derived(mission.structure?.blocks ?? []);
   const selected = $derived(blocks.find((block) => block.id === mission.selected) ?? null);
   const selectedIndex = $derived(blocks.findIndex((block) => block.id === mission.selected));
@@ -137,7 +139,15 @@
 
 <ModelPanel {mission} {busy} actions={actions.model} />
 
-{#if blocks.length}
+{#if blocksHidden && blocks.length}
+  <p class="planner-note">
+    For now the planner flies around {blocks.length} blocks made from this model. Turn on
+    <strong>Show the blocks</strong> to see or edit them.
+  </p>
+  <button class="button plain clear" disabled={busy} onclick={actions.clear}>
+    Remove the building
+  </button>
+{:else if blocks.length}
   <div class="list-header">
     <h3>Blocks <span class="count numeric">{blocks.length}</span></h3>
     <button class="button plain" disabled={busy} onclick={actions.clear}>Clear all</button>
@@ -162,7 +172,7 @@
   </ul>
 {/if}
 
-{#if selected}
+{#if selected && !blocksHidden}
   <section class="editor" aria-label={`Block ${selectedIndex + 1}`}>
     <div class="grid">
       <NumberField
@@ -265,7 +275,7 @@
   </section>
 {/if}
 
-{#if mission.structure}
+{#if mission.structure && !blocksHidden}
   <NumberField
     label="Turn the whole structure"
     unit="°"
@@ -459,6 +469,16 @@
   }
   .danger {
     color: var(--danger);
+  }
+  .planner-note {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .clear {
+    align-self: flex-start;
+    min-height: 32px;
+    margin-top: -8px;
+    font-size: 14px;
   }
   .credit {
     font-size: 12px;

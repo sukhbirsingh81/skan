@@ -68,9 +68,8 @@ export function surfacesJson(
     }),
     surfaces: surfaces.map((surface) => ({
       id: surface.id,
-      part: surface.part,
+      parts: surface.parts,
       kind: surface.kind,
-      exposed: surface.exposed,
       selected: chosen.has(surface.id),
       planar: surface.planar,
       area: round(surface.area, 2),
@@ -94,9 +93,9 @@ const KINDS = Object.keys(MATERIALS) as Surface['kind'][];
 const toGltf = ([e, n, u]: Vec3): Vec3 => [e, u, -n];
 
 /**
- * The drawn surfaces as a GLB: one node and mesh per surface, named by its id,
- * with its part, kind, area and exposure in `extras`. The frame is in the
- * scene's `extras`.
+ * The building as a GLB: one node and one mesh, named after the building, with
+ * one primitive per surface whose `extras` hold the surface id, its parts,
+ * kind, area and normal. The frame is in the scene's `extras`.
  */
 export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Array {
   const chunks: Uint8Array[] = [];
@@ -109,8 +108,7 @@ export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Arr
     offset += bytes.byteLength;
     return bufferViews.length - 1;
   };
-  const meshes: object[] = [];
-  const nodes: object[] = [];
+  const primitives: object[] = [];
   for (const surface of surfaces) {
     const positions = new Float32Array(surface.vertices.flatMap((v) => toGltf(v)));
     const normal = toGltf(surface.normal);
@@ -139,28 +137,20 @@ export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Arr
       type: 'SCALAR',
     });
     const a = accessors.length - 3;
-    meshes.push({
-      name: surface.id,
-      primitives: [
-        {
-          attributes: { POSITION: a, NORMAL: a + 1 },
-          indices: a + 2,
-          material: KINDS.indexOf(surface.kind),
-        },
-      ],
-    });
-    nodes.push({
-      name: surface.id,
-      mesh: meshes.length - 1,
+    primitives.push({
+      attributes: { POSITION: a, NORMAL: a + 1 },
+      indices: a + 2,
+      material: KINDS.indexOf(surface.kind),
       extras: {
-        part: surface.part,
+        surface: surface.id,
+        parts: surface.parts,
         kind: surface.kind,
         area: round(surface.area, 2),
-        exposed: surface.exposed,
         normal: roundVec(surface.normal, 5),
       },
     });
   }
+  const name = model.name ?? model.id;
   const json = {
     asset: {
       version: '2.0',
@@ -170,8 +160,8 @@ export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Arr
     scene: 0,
     scenes: [
       {
-        name: model.name ?? model.id,
-        nodes: nodes.map((_, i) => i),
+        name,
+        nodes: [0],
         extras: {
           format: EXPORT_FORMAT,
           frame: { ...frame(model), axes: 'glTF y-up: x east, y up, z south' },
@@ -180,8 +170,8 @@ export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Arr
         },
       },
     ],
-    nodes,
-    meshes,
+    nodes: [{ name, mesh: 0 }],
+    meshes: [{ name, primitives }],
     materials: KINDS.map((kind) => ({
       name: kind,
       pbrMetallicRoughness: {

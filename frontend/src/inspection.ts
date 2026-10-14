@@ -198,7 +198,7 @@ export function createInspection(): InspectionState {
     modelChanged: false,
     modelPart: null,
     modelSurface: null,
-    modelDisplay: { show: true, blocks: true, xray: false },
+    modelDisplay: { show: true, blocks: false, xray: false },
     takeoff: null,
     landing: null,
     landAtTakeoff: true,
