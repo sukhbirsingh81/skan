@@ -229,8 +229,9 @@
 
   /**
    * Looks up the building, rebuilds it from its OpenStreetMap parts and makes
-   * blocks from them. When OSM has no height for any part, the old way is kept:
-   * the outline is split into blocks whose roofs are measured on the 3D map.
+   * blocks from them. When OSM has no height for any part, or the parts could
+   * not be loaded, the old way is kept: the outline is split into blocks whose
+   * roofs are measured on the 3D map.
    */
   async function lookUpBuilding(point: GeoPoint) {
     const started = beginLookup(mission);
@@ -261,9 +262,16 @@
         throw new Error('The mapped outline is too small to use. Draw the shape instead.');
       const credit = `${data.name ? `${data.name}, ` : ''}© OpenStreetMap contributors`;
       const before = mission;
-      if (model.parts.some((part) => part.sources.height !== 'default'))
+      // Without its parts, a building's mapped height is its tallest point (a spire,
+      // say) and would stand for all of it: measure the roofs on the map instead.
+      if (model.partsComplete && model.parts.some((part) => part.sources.height !== 'default'))
         update(addModel(mission, model, credit));
       else await measureOnMap(data, model, credit, stale);
+      if (!model.partsComplete && mission.model)
+        update({
+          ...mission,
+          notice: "The building's parts could not be loaded; its heights were measured on the map.",
+        });
       if (!before.structure && mission.structure) map?.frame(mission.structure);
     } catch (error) {
       if (!stale())

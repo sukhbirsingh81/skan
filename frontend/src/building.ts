@@ -148,7 +148,10 @@ export interface BuildingModel {
   outline: P2[];
   /** Whether the building had parts, or its outline is drawn whole. */
   fromOutline: boolean;
-  /** False when the parts could not be loaded. */
+  /**
+   * False when the parts could not be loaded. The outline's height is then the
+   * tallest part's, such as a spire's, and says nothing about the rest.
+   */
   partsComplete: boolean;
   attribution: string;
 }
@@ -394,7 +397,8 @@ export function buildModel(data: BuildingData, origin: GeoPoint): BuildingModel 
     parts: hideEnclosed(kept),
     outline,
     fromOutline,
-    partsComplete: data.parts_complete !== false,
+    // An answer without a parts list (an older server) cannot say the building has none.
+    partsComplete: Array.isArray(data.parts) && data.parts_complete !== false,
     attribution: data.attribution ?? '© OpenStreetMap contributors',
   };
 }

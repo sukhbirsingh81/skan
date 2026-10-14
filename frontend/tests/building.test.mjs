@@ -175,6 +175,11 @@ test('parts replace the outline, and parts inside other parts are hidden', () =>
     { id: 'way/13', outline: ring(rect(3, 16, 7, 18)), min_height: 40, height: 46 },
   ]);
   assert.equal(built.fromOutline, false);
+  assert.equal(built.partsComplete, true);
+  // A building with no parts is complete only when the answer says it has none.
+  assert.equal(model({ height: 91, parts: [] }).partsComplete, true);
+  assert.equal(model({ height: 91 }).partsComplete, false, 'an answer without a parts list');
+  assert.equal(model({ height: 91, parts: [], parts_complete: false }).partsComplete, false);
   assert.deepEqual(
     built.parts.map((p) => [p.id, p.hidden]),
     [

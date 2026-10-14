@@ -88,7 +88,10 @@
       · {surfaces.length} surfaces
     </p>
     {#if !model.partsComplete}
-      <p class="warning">The building's parts could not be loaded; its outline is used.</p>
+      <p class="warning">
+        The building's parts could not be loaded, so its heights were measured on the 3D map
+        instead. Tap the building again with the Building tool to retry.
+      </p>
     {/if}
     {#if mission.modelChanged}
       <div class="changed">
