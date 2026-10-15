@@ -8,13 +8,16 @@
   import MissionMap from './MissionMap.svelte';
   import PlaybackBar from './PlaybackBar.svelte';
   import type { MapConfig, Marker, MissionMapController } from './cesium';
-  import { buildAreaModel, modelSurfaces, setGroundOffset, updatePart } from './building';
-  import type { AreaAnswer } from './building';
+  import { buildModel, modelSurfaces, setGroundOffset, updatePart } from './building';
+  import type { BuildingData, BuildingModel } from './building';
   import { exportName, surfacesGlb, surfacesJson } from './modelExport';
   import {
     DEFAULT_HEIGHT,
     STEPS,
     acceptPlan,
+    addModel,
+    addRectangles,
+    attachModel,
     beginLookup,
     beginPick,
     beginPlanning,
@@ -35,7 +38,6 @@
     nudgeBlock,
     pickForStep,
     rebuildFromModel,
-    replaceModel,
     resetInspection,
     rotateStructure,
     selectBlock,
@@ -50,7 +52,17 @@
     updateSettings,
   } from './inspection';
   import type { Face, GeoPoint } from './inspection';
-  import { rotateFromEnu } from './shape';
+  import {
+    BLOCK_LIMITS,
+    evenHeights,
+    fromStructure,
+    OUTLINE_BLOCKS,
+    median,
+    outlineToRectangles,
+    rotateFromEnu,
+    sliceRectangle,
+    splitByHeight,
+  } from './shape';
   import { isCapturing, lastCapture, poseAt } from './playback';
   import type { Session } from './session';
 
@@ -67,7 +79,7 @@
   let request: AbortController | null = null;
 
   const id = $derived(STEPS[step].id);
-  const lookup = $derived(!!config?.building_lookup || !!config?.building_sources?.length);
+  const lookup = $derived(!!config?.building_lookup);
   const prompt = $derived(missed ? 'Tap a visible surface on the map.' : instruction(mission));
   const picking = $derived(
     mapReady && mission.selecting !== null && mission.stage !== 'planning' && !mission.lookingUp,
@@ -94,12 +106,7 @@
     select: mapReady && (id === 'shape' || id === 'surfaces'),
     drag: mapReady && id === 'shape' && !mission.selecting && mission.stage !== 'planning',
   });
-  // The corners being tapped, or the area the model came from while shaping.
-  const draft = $derived(
-    mission.corners.length || id !== 'shape' || !mission.area
-      ? { points: mission.corners, closed: false }
-      : { points: mission.area, closed: true },
-  );
+  const draft = $derived({ points: mission.corners, closed: false });
   const markers = $derived.by(() => {
     const list: Marker[] = [];
     if (mission.base && !mission.structure)
@@ -192,14 +199,13 @@
 
   function choosePoint(point: GeoPoint) {
     if (!picking) return;
+    if (mission.selecting === 'building') {
+      lookUpBuilding(point);
+      return;
+    }
     const before = mission;
     update(selectPoint(mission, point));
     if (mission === before || mission.notice) return;
-    // A closed area starts the lookup of its buildings.
-    if (mission.lookingUp && !before.lookingUp) {
-      lookUpArea(sourceOrder);
-      return;
-    }
     // Bring a new structure close, so it is easy to refine.
     if (!before.structure && mission.structure) map?.frame(mission.structure);
     // Steps that are only a map selection move on by themselves once it is made.
@@ -207,69 +213,130 @@
       goToStep(step + 1);
   }
 
-  /** Sources to try for a new area: the official 3D data first where it exists. */
-  const sourceOrder = $derived(
-    ['lod2', 'osm', 'microsoft'].filter((source) => config?.building_sources?.includes(source)),
-  );
-
-  const isAnswer = (value: unknown): value is AreaAnswer =>
+  const isOutline = (value: unknown): value is BuildingData =>
     typeof value === 'object' &&
     value !== null &&
-    'buildings' in value &&
-    Array.isArray(value.buildings) &&
-    'source' in value &&
-    typeof value.source === 'string' &&
-    value.buildings.every(
-      (b: unknown) => typeof b === 'object' && b !== null && 'parts' in b && Array.isArray(b.parts),
-    );
+    'outline' in value &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    Array.isArray(value.outline) &&
+    value.outline.length >= 3 &&
+    value.outline.every(
+      (pair: unknown) =>
+        Array.isArray(pair) && pair.length === 2 && pair.every((n) => Number.isFinite(n)),
+    ) &&
+    (!('parts' in value) || Array.isArray(value.parts));
 
   /**
-   * Finds the buildings of the drawn area in the first of `sources` that has
-   * any, rebuilds them as one model and makes the planner's blocks from it.
+   * Looks up the building, rebuilds it from its OpenStreetMap parts and makes
+   * blocks from them. When OSM has no height for any part, or the parts could
+   * not be loaded, the old way is kept: the outline is split into blocks whose
+   * roofs are measured on the 3D map.
    */
-  async function lookUpArea(sources: string[]) {
-    const area = mission.area;
-    if (!area || !mission.base || !mission.lookingUp) return;
+  async function lookUpBuilding(point: GeoPoint) {
+    const started = beginLookup(mission);
+    if (started === mission || !mission.base) return;
+    update(started);
     const version = mission.version;
     const stale = () => mission.version !== version || !mission.lookingUp;
-    let reason = 'No building data was found in the area. Draw the shape instead.';
-    for (const source of sources) {
-      try {
-        const response = await fetch('/api/buildings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            source,
-            area: area.map((p) => [p.longitude, p.latitude]),
-          }),
-        });
-        const data: unknown = await response.json().catch(() => null);
-        if (stale() || !mission.base) return;
-        if (!response.ok || !isAnswer(data)) {
-          if (typeof data === 'object' && data !== null && 'error' in data)
-            reason = String(data.error);
-          continue;
-        }
-        const model = buildAreaModel(data, mission.base, area);
-        if (!model) continue;
-        const before = mission;
-        update(replaceModel(mission, model, `${model.source}: ${model.attribution}`));
-        if (mission.lookingUp) update(failLookup(mission, mission.notice || reason));
-        if (!before.structure && mission.structure) map?.frame(mission.structure);
-        return;
-      } catch {
-        if (stale()) return;
-        reason = 'The building data service is unavailable. Draw the shape instead.';
+    try {
+      const query = new URLSearchParams({
+        latitude: String(point.latitude),
+        longitude: String(point.longitude),
+      });
+      const response = await fetch(`/api/building-outline?${query}`);
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok || !isOutline(data)) {
+        const message =
+          typeof data === 'object' &&
+          data !== null &&
+          'error' in data &&
+          typeof data.error === 'string'
+            ? data.error
+            : 'The building lookup failed. Draw the shape instead.';
+        throw new Error(message);
       }
+      if (stale() || !mission.base) return;
+      const model = buildModel(data, mission.base);
+      if (!model)
+        throw new Error('The mapped outline is too small to use. Draw the shape instead.');
+      const credit = `${data.name ? `${data.name}, ` : ''}© OpenStreetMap contributors`;
+      const before = mission;
+      // Without its parts, a building's mapped height is its tallest point (a spire,
+      // say) and would stand for all of it: measure the roofs on the map instead.
+      if (model.partsComplete && model.parts.some((part) => part.sources.height !== 'default'))
+        update(addModel(mission, model, credit));
+      else await measureOnMap(data, model, credit, stale);
+      if (!model.partsComplete && mission.model)
+        update({
+          ...mission,
+          notice: "The building's parts could not be loaded; its heights were measured on the map.",
+        });
+      if (!before.structure && mission.structure) map?.frame(mission.structure);
+    } catch (error) {
+      if (!stale())
+        update(
+          failLookup(
+            mission,
+            error instanceof Error && error.name !== 'TypeError'
+              ? error.message
+              : 'The building lookup is unavailable. Draw the shape instead.',
+          ),
+        );
     }
-    if (!stale()) update(failLookup(mission, reason));
   }
 
-  function switchSource(source: string) {
-    const started = beginLookup(mission);
-    if (started === mission) return;
-    update(started);
-    lookUpArea([source]);
+  /** Blocks from the outline, each as high as the roof measured on the 3D map above it. */
+  async function measureOnMap(
+    data: BuildingData,
+    model: BuildingModel,
+    credit: string,
+    stale: () => boolean,
+  ) {
+    if (!mission.base) return;
+    const outline = data.outline.map(([longitude, latitude]) => ({ longitude, latitude }));
+    const room = BLOCK_LIMITS.count - (mission.structure?.blocks.length ?? 0);
+    const shaped = outlineToRectangles(outline, mission.base, mission.structure, room);
+    const frame = { center: shaped.center, rotation: shaped.rotation, blocks: [] };
+    // Measure the roof along each rectangle, and split it where the height changes.
+    const sliced = shaped.rectangles.map((rectangle) => sliceRectangle(rectangle));
+    const points = sliced.flatMap((slices) =>
+      slices.points.map(([x, y]) => fromStructure(frame, x, y)),
+    );
+    const sampled = (await map?.sampleHeights(points)) ?? points.map(() => null);
+    if (stale()) return;
+    let offset = 0;
+    const measured = sliced.map((slices) =>
+      sampled
+        .slice(offset, (offset += slices.points.length))
+        .map((h) => (h === null ? null : h - shaped.center.height))
+        .map((h) => (h !== null && h >= 2 ? h : null)),
+    );
+    let parts = sliced.flatMap((slices, i) => splitByHeight(slices, measured[i]));
+    // Too many pieces to edit: keep the outline's blocks whole, each at its typical height.
+    if (parts.length > Math.min(room, 2 * OUTLINE_BLOCKS))
+      parts = sliced.map((slices, i) => ({
+        rectangle: slices.rectangle,
+        height: median(measured[i].filter((h): h is number => h !== null)),
+      }));
+    const heights = evenHeights(parts.map((part) => part.height ?? DEFAULT_HEIGHT));
+    const rectangles = parts.map((part) => part.rectangle);
+    const added = addRectangles(mission, frame, rectangles, heights, credit);
+    // The model takes the tallest measured height, marked as measured on the map.
+    const tallest = Math.max(...heights);
+    const measuredModel: BuildingModel = {
+      ...model,
+      parts: model.parts.map((part) => ({
+        ...part,
+        height: Math.max(part.base + 1, tallest),
+        sources: { ...part.sources, height: 'map' },
+      })),
+    };
+    update(
+      added.nextBlock > mission.nextBlock
+        ? attachModel(added, measuredModel, added.nextBlock - mission.nextBlock)
+        : added,
+    );
   }
 
   /** Saves a file the browser built, under `name`. */
@@ -387,11 +454,7 @@
     shape: {
       tool: (tool) => update(beginPick(mission, tool)),
       cancelPick: () => update(cancelPick(mission)),
-      finishOutline: () => {
-        const before = mission;
-        update(finishOutline(mission));
-        if (mission.lookingUp && !before.lookingUp) lookUpArea(sourceOrder);
-      },
+      finishOutline: () => update(finishOutline(mission)),
       select: (block) => update(selectBlock(mission, block)),
       block: (block, patch) => update(updateBlock(mission, block, patch)),
       nudge: (block, east, north) => update(nudgeBlock(mission, block, east, north)),
@@ -408,7 +471,6 @@
           mission.model && update(editModel(mission, setGroundOffset(mission.model, offset))),
         display: (patch) => update(setModelDisplay(mission, patch)),
         rebuild: () => update(rebuildFromModel(mission)),
-        source: switchSource,
         download,
       },
     },
@@ -567,7 +629,6 @@
     {step}
     {mapReady}
     {lookup}
-    sources={sourceOrder}
     open={panelOpen}
     onStep={goToStep}
     onOpen={(open) => (panelOpen = open)}

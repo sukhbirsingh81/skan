@@ -45,7 +45,6 @@
     step,
     mapReady,
     lookup,
-    sources = [],
     open,
     onStep,
     onOpen,
@@ -55,7 +54,6 @@
     step: number;
     mapReady: boolean;
     lookup: boolean;
-    sources?: string[];
     open: boolean;
     onStep: (index: number) => void;
     onOpen: (open: boolean) => void;
@@ -215,7 +213,7 @@
         />
         <p class="tip">Drag to move · scroll to zoom · right-drag to tilt</p>
       {:else if id === 'shape'}
-        <ShapeStep {mission} {mapReady} {lookup} {sources} actions={actions.shape} />
+        <ShapeStep {mission} {mapReady} {lookup} actions={actions.shape} />
       {:else if id === 'surfaces' && surfaceBlock}
         <p class="lead">
           Click walls and roofs on the map to include or skip them. Blue surfaces are photographed.

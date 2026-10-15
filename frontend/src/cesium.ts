@@ -21,8 +21,6 @@ export interface MapConfig {
   initial_view: GeoPoint;
   /** Whether the BFF can look up building outlines. */
   building_lookup?: boolean;
-  /** Sources the BFF can find the buildings of a drawn area in: `lod2`, `osm`, `microsoft`. */
-  building_sources?: string[];
 }
 
 export interface MapCallbacks {
@@ -150,19 +148,16 @@ export function loadCesium(): Promise<any> {
 }
 
 /**
- * Pick an actual visible Google tile pixel. The sky is not a surface; whatever
- * is drawn over the map is looked through, since tapping roof edges through the
- * structure, and closing an outline on its first marker, is how shapes are traced.
+ * Pick an actual visible Google tile pixel. Sky and marker entities are not
+ * surfaces; the translucent structure is looked through, since tapping roof
+ * edges through it is how shapes are traced.
  */
 export function pickGoogleSurface(scene: any, tileset: any, pixel: any, C: any): GeoPoint | null {
   if (!scene.pickPositionSupported) return null;
   const hit = scene.pick(pixel, 1, 1);
   if (!hit) return null;
   if (hit.primitive !== tileset) {
-    // Markers, the draft outline, blocks and the model are drawn over the map;
-    // a tap on them reaches the map surface behind, such as the first corner
-    // of an outline tapped again to close it.
-    if (!scene.drillPick) return null;
+    if (!isOverlay(hit) || !scene.drillPick) return null;
     const below = scene.drillPick(pixel, 8, 1, 1);
     if (!below.some((item: any) => item?.primitive === tileset)) return null;
   }
@@ -196,6 +191,9 @@ export function modelOf(hit: any): { part: string; surface: string } | null {
   const surface = hit.id.slice(MODEL_ID.length);
   return { part: surface.split('|')[0], surface };
 }
+
+/** Drawn on top of the map: blocks and the model, which taps look through. */
+const isOverlay = (hit: any) => isShape(hit) || modelOf(hit) !== null;
 
 /** The block and face of a picked structure entity, if it is one. */
 export function shapeOf(hit: any): { block: string; face: Face } | null {
@@ -288,8 +286,6 @@ const TARGET_COLOR = '#ffffff';
 const FACE_COLOR = '#0a84ff';
 const SELECTED_COLOR = '#0a84ff';
 const EDGE_COLOR = '#ffd60a';
-/** A tap this close to a marker, in pixels, picks the marker's point. */
-const MARKER_REACH = 12;
 /** Entity ids of drawn faces: `shape|<block>|<face>|<n>`. */
 const SHAPE_ID = 'shape|';
 /** Instance ids of model surfaces: `model|<surface id>`. */
@@ -483,10 +479,7 @@ export async function createMissionMap(
     handler.setInputAction((click: any) => {
       if (disposed || !ready) return;
       if (picking) {
-        // A tap on a marker means its point: markers are drawn over everything,
-        // so the map has no depth to read beneath them.
-        const point =
-          markerAt(click.position) ?? pickGoogleSurface(viewer.scene, tileset, click.position, C);
+        const point = pickGoogleSurface(viewer.scene, tileset, click.position, C);
         if (point) callbacks.onSelect(point);
         else callbacks.onMiss();
       } else if (interaction.select) {
@@ -586,21 +579,7 @@ export async function createMissionMap(
       label: label(text, -28),
     });
   }
-  const markerEntities = new Map<string, { key: string; entity: any; point: GeoPoint }>();
-  /** The marker drawn within `MARKER_REACH` pixels of a window position, if any. */
-  function markerAt(position: any): GeoPoint | null {
-    const toWindow = C.SceneTransforms?.worldToWindowCoordinates;
-    if (!toWindow) return null;
-    for (const { point } of markerEntities.values()) {
-      const at = toWindow(
-        viewer.scene,
-        C.Cartesian3.fromDegrees(point.longitude, point.latitude, point.height),
-      );
-      if (at && Math.hypot(at.x - position.x, at.y - position.y) <= MARKER_REACH)
-        return { ...point };
-    }
-    return null;
-  }
+  const markerEntities = new Map<string, { key: string; entity: any }>();
   let shapeEntities: any[] = [],
     shapeKey = '',
     drawn: [Structure | null, StructureView] = [null, { mode: 'plain', selected: null }],
@@ -925,7 +904,6 @@ export async function createMissionMap(
         if (markerEntities.has(id)) continue;
         markerEntities.set(id, {
           key: JSON.stringify(m),
-          point: m.point,
           entity: marker(m.point, m.label, MARKER_COLORS[m.kind]),
         });
       }

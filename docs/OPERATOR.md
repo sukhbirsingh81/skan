@@ -12,7 +12,7 @@ The control centre walks through six steps, one at a time. Only one map selectio
 
 1. **Find the structure.** Search for an address or place, or move the map by hand. Then tap the ground right next to the structure. This sets the base height.
 2. **Shape the structure.** The **Shape** module builds the structure from blocks: boxes that share one orientation and may touch, overlap or stand on each other. The parts of a block inside another block are never photographed. Its tools:
-   - **Building:** seen from above, tap the corners of an area around the buildings to inspect, then the first corner again or **Finish area**. Every building whose footprint lies mostly inside the area is looked up, rebuilt as one [building model](#the-building-model) and made into blocks: up to three per part, from the part's underside to its top, roof included. When there are more parts than room for blocks, the area is covered instead, each block as high as the model above it. The data comes from the first [building source](#building-sources) that has buildings there; the panel switches between sources for the same area. Shown when a source is available.
+   - **Building:** tap a building. It is rebuilt from OpenStreetMap as a [building model](#the-building-model), and blocks are made from the model: up to three per part, from the part's underside to its top, roof included. When a building has more parts than there is room for blocks, its outline is covered instead, each block as high as the model above it. Only when OpenStreetMap has no height for the building at all, or its parts could not be loaded, is each block's roof measured on the 3D map, as before: without its parts, a building's mapped height is its tallest point, such as a spire, and would stand for all of it. The panel and the prompt say when that happened; tapping the building again retries. Shown when the lookup is on (see [Building outlines](#building-outlines-from-openstreetmap)).
    - **Box:** tap two corners at the ends of one wall, then any point on the opposite wall. Tap them on the roof edge and the box takes that height; otherwise it is 10 m tall. A box traced at an angle to the structure is lined up with it.
    - **Outline:** tap the corners of the roof edge in order, then the first corner again or **Finish outline**. Right-angled outlines become blocks exactly.
    - **Cut:** trace a rectangle like a box. It is removed from every block from top to bottom, for courtyards and notches.
@@ -40,9 +40,7 @@ The planner's decisions, frames, limits and API are described in [Inspection pla
 
 ### The building model
 
-Buildings from the Bavarian LoD2 data keep the walls and roof faces the surveying administration modelled. Buildings from OpenStreetMap and Microsoft are rebuilt the way OpenStreetMap's [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings) scheme describes it. Each `building:part` is its footprint polygon, with any courtyards, extruded from `min_height` to `height` above the marked ground point and topped with its roof. When a building has parts, only the parts are drawn, never the outline around them; a part that lies wholly inside another one is not drawn either, so no surface is doubled. A building without parts is its outline. Microsoft footprints are extruded to their estimated height, or 10 m (marked as a default) where Microsoft has none.
-
-Heights are measured from the ground of the building nearest the marked ground point, since that point is tapped right next to the structure; buildings further up or down a slope keep their difference. **Ground level correction** moves the whole model if the tap was not quite at that ground.
+A looked-up building is rebuilt the way OpenStreetMap's [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings) scheme describes it. Each `building:part` is its footprint polygon, with any courtyards, extruded from `min_height` to `height` above the marked ground point and topped with its roof. When a building has parts, only the parts are drawn, never the outline around them; a part that lies wholly inside another one is not drawn either, so no surface is doubled. A building without parts is its outline.
 
 - **Heights.** `height` and `min_height` are used as mapped. Without them, `building:levels` and `building:min_level` count 3 m per storey, with the roof on top. A part with neither is 10 m tall and marked as a default.
 - **Roofs.** Flat, gabled, hipped, skillion, pyramidal and dome roofs are drawn, from `roof:shape`, `roof:height` (or `roof:levels` or `roof:angle`), `roof:direction` and `roof:orientation`. A gabled or hipped ridge runs along the long side of the smallest rectangle around the footprint unless the tags say otherwise. Half-hipped and mansard roofs are drawn hipped, gambrel, saltbox and round roofs gabled, cone roofs pyramidal and onion roofs as a dome; other shapes are drawn flat, and the panel says so. A sloped roof without a mapped height gets a 30° pitch.
@@ -83,22 +81,6 @@ The initial camera opens on St. Peter in central Munich, aimed at the middle of 
 ## Administrator: planning geometry
 
 Google tiles provide the visual map. The app does not extract their meshes into a collision map. The planner checks an independent site model or an explicitly enabled free-space demonstration. This distinction is shown after planning. Google also requires its logo and tile attribution to remain visible; the viewer retains Cesium's credit display and reserves bottom-edge space for it. [Map Tiles policies](https://developers.google.com/maps/documentation/tile/policies)
-
-### Building sources
-
-The BFF finds the buildings of a drawn area in one of three sources, tried in this order for a new area:
-
-| Source | What it gives | Coverage | Measured on St. Peter, Munich |
-| --- | --- | --- | --- |
-| **Bavarian LoD2** (`lod2`), Bayerische Vermessungsverwaltung, CC BY 4.0 | Official 3D building models: every wall and roof face, footprints from the cadastre (ALKIS) | Bavaria only | Roof within 3 m of the photorealistic mesh on 83% of the church, median 1.35 m; the spire is generalised and tops out at 82 m |
-| **OpenStreetMap** (`osm`), ODbL | Footprints and `building:part`s with mapped heights and roof tags | Worldwide, quality varies | 56% within 3 m, median 2.55 m; the nave, mapped without a roof shape, is flat |
-| **Microsoft Global ML Building Footprints** (`microsoft`), ODbL | Footprints traced by machine learning, one estimated height each where known | Most countries | 26% within 3 m; the church is one 14.6 m box |
-
-What the BFF needs: outbound HTTPS to `download1.bayernwolke.de` (LoD2) and `minedbuildings.z5.web.core.windows.net` (Microsoft), as well as the OpenStreetMap server below, and disk space in `DRONE_DATA_DIR` (default `~/.cache/drone-traj`). Each 2 km LoD2 tile (about 160 MB) and each Microsoft tile (about 40 MB) is downloaded the first time an area needs it, which can take a minute, and is read from disk afterwards; reading a LoD2 tile takes about five seconds. Delete the directory to fetch fresh data. Only tile names and the area's coordinates leave the machine.
-
-The Bavarian ALKIS building outlines (*Hausumringe*) were also checked. They are offered only as one archive per administrative district (174 MB for Upper Bavaria) and carry no heights, and the LoD2 models already use the ALKIS footprints, so they are not a separate source.
-
-A drawn area may be up to 600 m across with up to 64 corners and 80 buildings.
 
 ### Building outlines from OpenStreetMap
 
@@ -169,7 +151,6 @@ Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs 
 ## Developer contract
 
 - `GET /api/map-config` (BFF only) returns the selected browser credential, initial camera settings and whether the building lookup is on (`building_lookup`). Do not log this response.
-- `POST /api/buildings` (BFF only) with `{"source": "lod2" | "osm" | "microsoft", "area": [[longitude, latitude], …]}` returns the buildings of the area: `source`, `label`, `attribution`, `reference` (for LoD2, the DHHN2016 normal height that heights are measured from) and `buildings`, each with `id`, `name`, for LoD2 `ground` (its lowest ground above the reference) and `parts`. LoD2 parts carry `faces` (`kind` wall, roof or ground, and `rings` of longitude, latitude and metres); the others carry the outline fields below. It answers 404 when the source has no data there (LoD2 outside Bavaria) or no building in the area, 422 for an invalid area and 502 or 504 when a download fails. `GET /api/map-config` lists the available sources in `building_sources`.
 - `GET /api/building-outline?latitude=…&longitude=…` (BFF only) returns the OpenStreetMap building at or nearest to a point: `id`, `name`, `outline` (longitude–latitude pairs, not closed), `holes`, `height`, `min_height`, `levels` and `min_level` when tagged, `roof` (`shape`, `height`, `levels`, `angle`, `direction` in compass degrees, `orientation`), `parts` (the same fields for each `building:part` within the outline, plus `part`, largest first, at most 150), `parts_complete` and `attribution`. It answers 404 when no building is mapped within 25 m, 503 when the lookup is off or the source is busy, and 502 or 504 when the server cannot be reached.
 - `POST /api/inspection/plan` plans an inspection; see [Inspection planning](INSPECTION.md) for the request and response.
 - `POST /api/mission/plan` (point-to-point, kept for research use) accepts `{ "takeoff": { "longitude": ..., "latitude": ..., "height": ... }, "landing": { ... } }`. It returns the exact ENU `origin`, time-stamped reference samples, waypoints, distance, duration, geometry coverage and site label. Planning is stateless; the same request yields the same route.

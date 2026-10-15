@@ -33,13 +33,11 @@
     mission,
     mapReady,
     lookup,
-    sources = [],
     actions,
   }: {
     mission: InspectionState;
     mapReady: boolean;
     lookup: boolean;
-    sources?: string[];
     actions: ShapeActions;
   } = $props();
 
@@ -63,7 +61,7 @@
     {
       id: 'building',
       label: 'Building',
-      hint: 'Seen from above, tap the corners of an area around the buildings to inspect, then the first corner again. Their 3D models come from the Bavarian LoD2 data where it exists, otherwise from OpenStreetMap or Microsoft.',
+      hint: 'Tap a building on the map. Its parts, heights and roofs come from OpenStreetMap, and blocks are made from them.',
       icon: 'M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 10h2M14 10h2M8 13h2M14 13h2',
     },
     {
@@ -121,17 +119,12 @@
   <div class="hint" aria-live="polite">
     {#if mission.lookingUp}
       <span class="spinner" aria-hidden="true"></span>
-      <p>
-        Finding the buildings in the area… The first time in a new place, the official 3D data is
-        downloaded, which can take a minute.
-      </p>
+      <p>Looking up the building and its parts…</p>
     {:else if activeTool}
       <p>{activeTool.hint}</p>
       <div class="hint-actions">
-        {#if (active === 'outline' || active === 'building') && mission.corners.length >= 3}
-          <button class="button primary" onclick={actions.finishOutline}>
-            {active === 'building' ? 'Finish area' : 'Finish outline'}
-          </button>
+        {#if active === 'outline' && mission.corners.length >= 3}
+          <button class="button primary" onclick={actions.finishOutline}>Finish outline</button>
         {/if}
         <button class="button secondary" onclick={actions.cancelPick}>Cancel</button>
       </div>
@@ -144,7 +137,7 @@
   </p>
 {/if}
 
-<ModelPanel {mission} {busy} {sources} actions={actions.model} />
+<ModelPanel {mission} {busy} actions={actions.model} />
 
 {#if blocksHidden && blocks.length}
   <p class="planner-note">

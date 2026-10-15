@@ -18,7 +18,6 @@ import { fromLocal, toLocal } from './geo';
 import {
   centroid,
   clipConvex,
-  contains,
   covers,
   orient,
   ringDistance,
@@ -61,23 +60,6 @@ export interface PartData {
   levels?: number | null;
   min_level?: number | null;
   roof?: RoofTags | null;
-  /** Explicit 3D faces, as LoD2 models give them: rings of longitude, latitude and metres above the ground. */
-  faces?: FaceData[];
-}
-
-export interface FaceData {
-  kind: 'wall' | 'roof' | 'ground' | 'floor';
-  rings: [number, number, number][][];
-}
-
-/** The buildings of a drawn area from one source, as `POST /api/buildings` returns them. */
-export interface AreaAnswer {
-  source: string;
-  label: string;
-  attribution: string;
-  reference: { height: number; datum: string } | null;
-  /** `ground`: the building's lowest ground, in the answer's heights, when the source says. */
-  buildings: { id: string; name?: string | null; ground?: number; parts: PartData[] }[];
 }
 
 export interface BuildingData extends PartData {
@@ -152,14 +134,6 @@ export interface Part {
   hidden: string | null;
   /** How the roof was approximated, when it was. */
   note: string | null;
-  /** The building the part belongs to, when a model holds several. */
-  building?: string;
-  /**
-   * Explicit faces (LoD2): rings of east, north and up metres, before offsets.
-   * Such a part's footprint is its ground surface, and its roof is not shaped
-   * from tags.
-   */
-  faces?: { kind: SurfaceKind | 'ground'; rings: Vec3[][] }[];
 }
 
 export interface BuildingModel {
@@ -174,12 +148,6 @@ export interface BuildingModel {
   outline: P2[];
   /** Whether the building had parts, or its outline is drawn whole. */
   fromOutline: boolean;
-  /** The data source, such as `OpenStreetMap` or `Bavarian LoD2 3D buildings`. */
-  source?: string;
-  /** The `POST /api/buildings` source key, when the model came from a drawn area. */
-  sourceKey?: string;
-  /** The drawn area, when the model came from one. */
-  area?: { latitude: number; longitude: number }[];
   /**
    * False when the parts could not be loaded. The outline's height is then the
    * tallest part's, such as a spire's, and says nothing about the rest.
@@ -519,7 +487,6 @@ function starShaped(ring: P2[], apex: P2): boolean {
  * not face, are drawn as a hipped roof over the smallest rectangle instead.
  */
 export function pointed(part: Part): boolean {
-  if (part.faces) return false;
   const { eave, top } = levels(part);
   return (
     (part.roof === 'pyramidal' || part.roof === 'dome') &&
@@ -560,15 +527,6 @@ export function roofPlanes(part: Part): Plane[] {
 
 /** Height of the roof above the ground at a point of the part's footprint. */
 export function roofAt(part: Part, point: P2): number {
-  if (part.faces) {
-    let best: number | null = null;
-    for (const c of partCells(part))
-      if (covers(c.polygon, [], point, 1e-6)) {
-        const h = planeAt(c.top, point);
-        if (best === null || h > best) best = h;
-      }
-    return best ?? levels(part).base;
-  }
   if (pointed(part)) {
     const { eave, top } = levels(part);
     const apex = centroid(part.footprint);
@@ -788,7 +746,6 @@ const DOME_RINGS = 4;
 
 /** The faces of one part, heights above the ground. */
 function partFaces(part: Part): Face[] {
-  if (part.faces) return meshFaces(part);
   const { base, top } = levels(part);
   const faces: Face[] = [];
   const planes = roofPlanes(part);
@@ -925,7 +882,6 @@ function cell(polygon: P2[], base: number, top: Plane): Cell {
 
 /** A part's volume as convex columns, which together fill it exactly. */
 export function partCells(part: Part): Cell[] {
-  if (part.faces) return meshCells(part);
   const { base } = levels(part);
   if (pointed(part)) {
     const rings = part.roof === 'dome' ? DOME_RINGS : 1;
@@ -1114,220 +1070,6 @@ export function modelSurfaces(model: BuildingModel): Surface[] {
       ),
     )
     .filter((surface): surface is Surface => surface !== null);
-}
-
-/*
- * Parts with explicit faces (LoD2).
- */
-
-/** A mesh part's height above the ground at its stored height `z`, with the offsets applied. */
-function meshZ(part: Part, z: number): number {
-  const span = Math.max(part.height - part.base, 1e-6);
-  const t = Math.min(1, Math.max(0, (z - part.base) / span));
-  return z + part.offsets.base + part.offsets.height * t;
-}
-
-/** Splits a planar 3D polygon with holes into triangles, in the plane it lies in. */
-function planarTriangles(rings: Vec3[][]): Vec3[][] {
-  const n = areaVector(rings[0]);
-  const axis = [0, 1, 2].reduce((best, i) => (Math.abs(n[i]) > Math.abs(n[best]) ? i : best), 2);
-  const [u, v] = [0, 1, 2].filter((i) => i !== axis);
-  const flat = rings.map((ring) => ring.map((p) => [p[u], p[v]] as P2));
-  const all = rings.flat();
-  const { points, triangles } = triangulate(flat[0], flat.slice(1));
-  // The triangles index the projected corners; find each one's 3D corner.
-  const lookup = new Map<string, Vec3>();
-  flat.forEach((ring, r) => ring.forEach((p, i) => lookup.set(`${p[0]},${p[1]}`, rings[r][i])));
-  return triangles
-    .map((t) => t.map((i) => lookup.get(`${points[i][0]},${points[i][1]}`) ?? all[0]))
-    .filter((t) => length(areaVector(t)) > 1e-9);
-}
-
-function meshFaces(part: Part): Face[] {
-  const faces: Face[] = [];
-  (part.faces ?? []).forEach((face, n) => {
-    if (face.kind === 'ground') return;
-    const rings = face.rings.map((ring) => ring.map(([x, y, z]) => [x, y, meshZ(part, z)] as Vec3));
-    const normal = areaVector(rings[0]);
-    if (length(normal) < 1e-9) return;
-    faces.push({
-      id: `${part.id}|${face.kind}|${n}`,
-      part: part.id,
-      kind: face.kind,
-      planar: true,
-      outward: unit(normal),
-      polygons: planarTriangles(rings),
-    });
-  });
-  return faces.filter((face) => face.polygons.length);
-}
-
-/** Columns under each roof face, from the part's underside. */
-function meshCells(part: Part): Cell[] {
-  const { base } = levels(part);
-  const cells: Cell[] = [];
-  for (const face of part.faces ?? []) {
-    if (face.kind !== 'roof') continue;
-    const rings = face.rings.map((ring) => ring.map(([x, y, z]) => [x, y, meshZ(part, z)] as Vec3));
-    const n = areaVector(rings[0]);
-    if (Math.abs(n[2]) < 0.05 * length(n)) continue;
-    for (const t of planarTriangles(rings)) {
-      const m = areaVector(t);
-      const plane: Plane = [-m[0] / m[2], -m[1] / m[2], 0];
-      plane[2] = t[0][2] - plane[0] * t[0][0] - plane[1] * t[0][1];
-      const polygon = t.map(([x, y]) => [x, y] as P2);
-      if (Math.abs(signedArea(polygon)) > 1e-9) cells.push(cell(polygon, base, plane));
-    }
-  }
-  return cells;
-}
-
-/** A part with explicit faces: its footprint is its largest ground surface. */
-export function resolveMesh(data: PartData, origin: GeoPoint, building?: string): Part | null {
-  const faces = (data.faces ?? [])
-    .map((face) => ({
-      kind: face.kind,
-      rings: face.rings
-        .map((ring) =>
-          ring.map(([longitude, latitude, z]) => {
-            const [x, y] = toLocal(origin, { longitude, latitude });
-            return [x, y, z] as Vec3;
-          }),
-        )
-        .filter((ring) => ring.length >= 3),
-    }))
-    .filter((face) => face.rings.length);
-  const all = faces.flatMap((face) => face.rings.flat());
-  if (!all.length) return null;
-  const grounds = faces.filter((face) => face.kind === 'ground');
-  const largest = (grounds.length ? grounds : faces).reduce((best, face) =>
-    Math.abs(signedArea(face.rings[0].map(([x, y]) => [x, y] as P2))) >
-    Math.abs(signedArea(best.rings[0].map(([x, y]) => [x, y] as P2)))
-      ? face
-      : best,
-  );
-  const ring2 = (ring: Vec3[]) => ring.map(([x, y]) => [x, y] as P2);
-  let footprint = orient(ring2(largest.rings[0]), true);
-  if (!grounds.length) {
-    // No ground surface: the smallest rectangle around every corner stands in for it.
-    const f = longAxis(all.map(([x, y]) => [x, y] as P2));
-    footprint = [
-      [f.umin, f.vmin],
-      [f.umax, f.vmin],
-      [f.umax, f.vmax],
-      [f.umin, f.vmax],
-    ].map(([a, b]) => [a * f.u[0] + b * f.v[0], a * f.u[1] + b * f.v[1]] as P2);
-  }
-  if (footprint.length < 3 || Math.abs(signedArea(footprint)) < 1) return null;
-  const zs = all.map((p) => p[2]);
-  const roofs = faces.filter((face) => face.kind === 'roof').flatMap((face) => face.rings.flat());
-  const base = Math.min(...zs);
-  const height = Math.max(...zs);
-  const eave = roofs.length ? Math.min(...roofs.map((p) => p[2])) : height;
-  return {
-    id: data.id,
-    name: data.name ?? null,
-    kind: data.part ?? 'yes',
-    footprint,
-    holes: grounds.length ? largest.rings.slice(1).map((ring) => orient(ring2(ring), false)) : [],
-    base,
-    height,
-    roofHeight: Math.max(0, height - eave),
-    roof: 'flat',
-    mapped: null,
-    direction: null,
-    orientation: null,
-    sources: { base: 'osm', height: 'osm', roof: 'osm' },
-    offsets: { base: 0, height: 0 },
-    hidden: null,
-    note: null,
-    building,
-    faces,
-  };
-}
-
-/**
- * Heights measured from the ground of the building nearest the marked ground
- * point, which the operator tapped right next to the structure. Buildings on
- * a slope keep their differences in height.
- */
-function onMarkedGround(answer: AreaAnswer, origin: GeoPoint): AreaAnswer {
-  let nearest: { distance: number; ground: number } | null = null;
-  for (const building of answer.buildings) {
-    if (typeof building.ground !== 'number') continue;
-    const corners = building.parts
-      .flatMap((part) => part.faces ?? [])
-      .filter((face) => face.kind === 'ground')
-      .map((face) =>
-        face.rings[0].map(([longitude, latitude]) => toLocal(origin, { longitude, latitude })),
-      );
-    for (const ring of corners) {
-      const distance = contains(ring, [0, 0]) ? 0 : ringDistance(ring, [0, 0]);
-      if (!nearest || distance < nearest.distance) nearest = { distance, ground: building.ground };
-    }
-  }
-  if (!nearest || nearest.ground === 0) return answer;
-  const shift = nearest.ground;
-  return {
-    ...answer,
-    buildings: answer.buildings.map((building) => ({
-      ...building,
-      ground: (building.ground ?? 0) - shift,
-      parts: building.parts.map((part) =>
-        part.faces
-          ? {
-              ...part,
-              faces: part.faces.map((face) => ({
-                ...face,
-                rings: face.rings.map((ring) =>
-                  ring.map(([lon, lat, z]) => [lon, lat, z - shift] as [number, number, number]),
-                ),
-              })),
-            }
-          : part,
-      ),
-    })),
-  };
-}
-
-/** The model of the buildings in a drawn area, from one source's answer. */
-export function buildAreaModel(
-  answer: AreaAnswer,
-  origin: GeoPoint,
-  area: { latitude: number; longitude: number }[],
-): BuildingModel | null {
-  answer = onMarkedGround(answer, origin);
-  const parts = answer.buildings.flatMap((building) =>
-    building.parts.map((data): Part | null => {
-      const part = data.faces
-        ? resolveMesh(data, origin, building.id)
-        : resolvePart(data, origin, building.parts.length === 1 ? 'yes' : undefined);
-      return part && { ...part, building: building.id, name: part.name ?? building.name ?? null };
-    }),
-  );
-  const kept = parts.filter((part): part is Part => part !== null);
-  if (!kept.length) return null;
-  const named = answer.buildings.filter((b) => b.name).map((b) => b.name as string);
-  return {
-    id: answer.buildings.length === 1 ? answer.buildings[0].id : `${answer.source}:area`,
-    name:
-      answer.buildings.length === 1
-        ? (answer.buildings[0].name ?? null)
-        : `${answer.buildings.length} buildings${named.length ? ` (${named.slice(0, 2).join(', ')})` : ''}`,
-    origin: { ...origin },
-    groundOffset: 0,
-    parts: hideEnclosed(kept),
-    outline: orient(
-      area.map((p) => toLocal(origin, p)),
-      true,
-    ),
-    fromOutline: false,
-    partsComplete: true,
-    attribution: answer.attribution,
-    source: answer.label,
-    sourceKey: answer.source,
-    area,
-  };
 }
 
 /** Highest point of the drawn model above a footprint point, or null outside it. */

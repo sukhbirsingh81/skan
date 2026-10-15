@@ -125,10 +125,8 @@ export interface InspectionState {
   readonly nextBlock: number;
   /** Points tapped so far for a box, an outline or a cut. */
   readonly corners: GeoPoint[];
-  /** Whether the buildings of the drawn area are being looked up. */
+  /** Whether a building outline is being looked up. */
   readonly lookingUp: boolean;
-  /** The area drawn around the buildings to inspect, once it is closed. */
-  readonly area: GeoPoint[] | null;
   /** Data source credit for the current shape, when it came from a lookup. */
   readonly credit: string;
   /** The building reconstructed from OpenStreetMap, when one was looked up. */
@@ -194,7 +192,6 @@ export function createInspection(): InspectionState {
     nextBlock: 1,
     corners: [],
     lookingUp: false,
-    area: null,
     credit: '',
     model: null,
     modelBlocks: [],
@@ -319,7 +316,6 @@ function traced(state: InspectionState, corners: GeoPoint[]): Rectangle | string
 
 /** Finishes the outline being tapped and turns it into blocks. */
 export function finishOutline(state: InspectionState): InspectionState {
-  if (state.selecting === 'building') return finishArea(state);
   if (state.selecting !== 'outline' || !state.base) return state;
   if (state.corners.length < 3) return notice(state, 'Tap at least three corners.');
   const room = BLOCK_LIMITS.count - (state.structure?.blocks.length ?? 0);
@@ -359,16 +355,9 @@ export function selectPoint(state: InspectionState, point: GeoPoint): Inspection
       };
       return invalidate(state, { base: at, structure, selecting: null });
     }
-    case 'building': {
-      // Corners of the area around the buildings; the first one again closes it.
-      const first = state.corners[0];
-      if (state.corners.length >= 3 && first) {
-        const [east, north] = toLocal(first, at);
-        if (Math.hypot(east, north) <= CLOSE_DISTANCE) return finishArea(state);
-      }
-      if (state.corners.length >= MAX_AREA_CORNERS) return finishArea(state);
-      return { ...state, corners: [...state.corners, at], notice: '' };
-    }
+    case 'building':
+      // The workspace looks the building up; see `beginLookup`.
+      return state;
     case 'box':
     case 'cut': {
       const corners = [...state.corners, at];
@@ -446,27 +435,9 @@ function cutStructure(state: InspectionState, rectangle: Rectangle): InspectionS
   });
 }
 
-/** Most corners of a drawn area. */
-export const MAX_AREA_CORNERS = 64;
-
-/** Closes the drawn area and starts looking up its buildings. */
-export function finishArea(state: InspectionState): InspectionState {
-  if (state.selecting !== 'building' || busy(state) || !state.base) return state;
-  if (state.corners.length < 3)
-    return notice(state, 'Tap at least three corners around the building.');
-  return {
-    ...state,
-    area: state.corners,
-    corners: [],
-    selecting: null,
-    lookingUp: true,
-    notice: '',
-  };
-}
-
-/** Looks up the same area again, from another source. */
+/** Marks a building lookup as running; the selection stays on the building tool. */
 export function beginLookup(state: InspectionState): InspectionState {
-  if (!state.area || busy(state) || state.lookingUp) return state;
+  if (state.selecting !== 'building' || busy(state)) return state;
   return { ...state, lookingUp: true, notice: '' };
 }
 
@@ -598,7 +569,6 @@ export function clearStructure(state: InspectionState): InspectionState {
 }
 
 const NO_MODEL = {
-  area: null,
   model: null,
   modelBlocks: [],
   modelChanged: false,
@@ -692,16 +662,6 @@ export function setModelDisplay(
 ): InspectionState {
   const display = { ...state.modelDisplay, ...patch };
   return { ...state, modelDisplay: display };
-}
-
-/** Replaces the model, and the blocks made from it, with one from another source. */
-export function replaceModel(
-  state: InspectionState,
-  model: BuildingModel,
-  credit: string,
-): InspectionState {
-  if (!state.model) return addModel(state, model, credit);
-  return rebuildFromModel({ ...state, model, credit });
 }
 
 /** Rebuilds the blocks made from the model so they follow its edits. */
@@ -911,14 +871,12 @@ const CUT_PROMPTS = [
 /** What a map tap does right now, or an explanation of the last rejected tap. */
 export function instruction(state: InspectionState): string {
   if (state.notice) return state.notice;
-  if (state.lookingUp) return 'Finding the buildings in the area…';
+  if (state.lookingUp) return 'Looking up the building outline…';
   switch (state.selecting) {
     case 'base':
       return 'Tap the ground right next to the structure.';
     case 'building':
-      return state.corners.length < 3
-        ? `Tap corner ${state.corners.length + 1} of the area around the building, seen from above.`
-        : 'Tap the next corner, or the first one to finish the area.';
+      return 'Tap the building to inspect.';
     case 'box':
       return TRACE_PROMPTS[state.corners.length] ?? TRACE_PROMPTS[0];
     case 'cut':
