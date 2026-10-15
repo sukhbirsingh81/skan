@@ -16,7 +16,7 @@ import httpx2 as httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse
 
-from drone_traj import footprints, settings, web
+from drone_traj import buildings, footprints, settings, web
 from drone_traj.map_config import browser_config
 
 DEFAULT_PLANNER = "http://127.0.0.1:8081"
@@ -59,11 +59,13 @@ def create_app(
     static_dir: Path | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     lookup_transport: httpx.AsyncBaseTransport | None = None,
+    data_dir: Path | None = None,
 ) -> FastAPI:
     """Builds the BFF. The transports let tests route calls to an in-process planner
-    and to a fake OpenStreetMap server."""
+    and to fake building data servers; `data_dir` keeps their downloads."""
     settings.local_values()
     lookup = footprints.FootprintLookup(footprints.configured_source(), lookup_transport)
+    area_lookup = buildings.AreaLookup(lookup, lookup_transport, data_dir)
     planner_url = planner_url or settings.value("DRONE_PLANNER_URL") or DEFAULT_PLANNER
     assets = static_dir or Path(settings.value("DRONE_STATIC_DIR") or STATIC)
 
@@ -94,13 +96,28 @@ def create_app(
 
     @app.get("/api/map-config")
     async def map_config() -> dict[str, object]:
-        return {**browser_config(), "building_lookup": lookup.source is not None}
+        return {
+            **browser_config(),
+            "building_lookup": lookup.source is not None,
+            "building_sources": area_lookup.available(),
+        }
 
     @app.get("/api/building-outline")
     async def building_outline(latitude: float, longitude: float) -> Response:
         found = await lookup.find(latitude, longitude)
         if found is None:
             raise web.ApiError(404, "No building outline is mapped here. Draw the shape instead.")
+        return Response(json.dumps(found), media_type=web.JSON)
+
+    @app.post("/api/buildings")
+    async def area_buildings(request: Request) -> Response:
+        try:
+            body = json.loads(await web.json_body(request))
+        except ValueError as error:
+            raise web.ApiError(400, "Send the area as JSON.") from error
+        if not isinstance(body, dict):
+            raise web.ApiError(400, "Send the area as JSON.")
+        found = await area_lookup.find(body.get("area"), body.get("source"))
         return Response(json.dumps(found), media_type=web.JSON)
 
     @app.get("/api/health")

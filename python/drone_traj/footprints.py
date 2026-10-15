@@ -124,6 +124,19 @@ def overpass_parts_query(box: tuple[float, ...]) -> str:
     )
 
 
+def overpass_area_query(box: tuple[float, ...]) -> str:
+    """Buildings and building parts, as ways or multipolygon relations, in a box."""
+    west, south, east, north = box
+    bbox = f"{south:.7f},{west:.7f},{north:.7f},{east:.7f}"
+    return (
+        "[out:json][timeout:20];"
+        f'(way["building"]({bbox});relation["building"]["type"="multipolygon"]({bbox});'
+        f'way["building:part"]({bbox});'
+        f'relation["building:part"]["type"="multipolygon"]({bbox}););'
+        "out tags geom;"
+    )
+
+
 def bounding_box(latitude: float, longitude: float) -> str:
     """The OSM API `bbox` (west, south, east, north) reaching the search radius around a point."""
     dlat = SEARCH_RADIUS / METRES_PER_DEGREE
@@ -473,6 +486,18 @@ class FootprintLookup:
             if len(self.cache) > CACHE_SIZE:
                 self.cache.popitem(last=False)
             return found
+
+    async def area_elements(self, box: tuple[float, ...]) -> list[dict[str, Any]]:
+        """Every building and building part in a box widened by 30 m, as Overpass shapes them."""
+        if self.source is None:
+            raise web.ApiError(503, "The building lookup is turned off. Draw the shape instead.")
+        wider = ring_box([(box[0], box[1]), (box[2], box[3])], margin=30.0)
+        source, url = self.source
+        if source == "overpass":
+            request = ("post", url, {"data": overpass_area_query(wider)})
+        else:
+            request = ("get", f"{url}/map.json", {"bbox": ",".join(f"{v:.7f}" for v in wider)})
+        return await self._fetch(request)
 
     def _nearby(self, latitude: float, longitude: float):
         assert self.source is not None

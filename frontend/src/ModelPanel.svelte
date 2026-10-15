@@ -9,6 +9,8 @@
     display: (patch: Partial<ModelDisplay>) => void;
     rebuild: () => void;
     download: (format: 'glb' | 'json') => void;
+    /** Looks the drawn area up again in another source. */
+    source: (source: string) => void;
   }
 </script>
 
@@ -16,6 +18,7 @@
   import { ROOF_SHAPES, levels, modelSurfaces } from './building';
   import type { Part, RoofShape, Source } from './building';
   import NumberField from './controls/NumberField.svelte';
+  import Segmented from './controls/Segmented.svelte';
   import Toggle from './controls/Toggle.svelte';
   import type { InspectionState } from './inspection';
 
@@ -27,8 +30,19 @@
   let {
     mission,
     busy,
+    sources = [],
     actions,
-  }: { mission: InspectionState; busy: boolean; actions: ModelActions } = $props();
+  }: {
+    mission: InspectionState;
+    busy: boolean;
+    sources?: string[];
+    actions: ModelActions;
+  } = $props();
+  const SOURCE_LABELS: Record<string, string> = {
+    lod2: 'Bavarian LoD2',
+    osm: 'OpenStreetMap',
+    microsoft: 'Microsoft',
+  };
 
   const model = $derived(mission.model);
   const surfaces = $derived(model ? modelSurfaces(model) : []);
@@ -87,6 +101,18 @@
       {/if}
       · {surfaces.length} surfaces
     </p>
+    {#if model.area && sources.length > 1}
+      <Segmented
+        label="Building data"
+        options={sources.map((value) => ({ value, label: SOURCE_LABELS[value] ?? value }))}
+        value={model.sourceKey ?? null}
+        disabled={busy}
+        onChange={(source) => source !== model.sourceKey && actions.source(source)}
+      />
+    {/if}
+    {#if model.source}
+      <p class="summary">Source: {model.source}</p>
+    {/if}
     {#if !model.partsComplete}
       <p class="warning">
         The building's parts could not be loaded, so its heights were measured on the 3D map
@@ -205,46 +231,52 @@
             onChange={(offsetHeight) => actions.part(part.id, { offsetHeight })}
           />
         </div>
-        <label class="roof">
-          <span class="field-label">Roof shape</span>
-          <select
-            value={part.roof}
-            disabled={busy}
-            onchange={(event) =>
-              actions.part(part.id, { roof: event.currentTarget.value as RoofShape })}
-          >
-            {#each ROOF_SHAPES as shape (shape)}
-              <option value={shape}>{ROOF_LABELS[shape]}</option>
-            {/each}
-          </select>
-        </label>
-        {#if sloped(part)}
-          <div class="grid">
-            <NumberField
-              label="Roof height"
-              unit="m"
-              value={part.roofHeight}
-              step={0.5}
-              decimals={1}
-              min={0}
-              max={100}
+        {#if part.faces}
+          <p class="note">
+            Modelled in 3D by the source: {part.faces.length} faces. Its roof is kept as given.
+          </p>
+        {:else}
+          <label class="roof">
+            <span class="field-label">Roof shape</span>
+            <select
+              value={part.roof}
               disabled={busy}
-              onChange={(roofHeight) => actions.part(part.id, { roofHeight })}
-            />
-            {#if directed(part)}
+              onchange={(event) =>
+                actions.part(part.id, { roof: event.currentTarget.value as RoofShape })}
+            >
+              {#each ROOF_SHAPES as shape (shape)}
+                <option value={shape}>{ROOF_LABELS[shape]}</option>
+              {/each}
+            </select>
+          </label>
+          {#if sloped(part)}
+            <div class="grid">
               <NumberField
-                label={part.direction === null ? 'Slope faces (auto)' : 'Slope faces'}
-                unit="°"
-                value={part.direction ?? 0}
-                step={15}
-                decimals={0}
+                label="Roof height"
+                unit="m"
+                value={part.roofHeight}
+                step={0.5}
+                decimals={1}
                 min={0}
-                max={345}
+                max={100}
                 disabled={busy}
-                onChange={(direction) => actions.part(part.id, { direction })}
+                onChange={(roofHeight) => actions.part(part.id, { roofHeight })}
               />
-            {/if}
-          </div>
+              {#if directed(part)}
+                <NumberField
+                  label={part.direction === null ? 'Slope faces (auto)' : 'Slope faces'}
+                  unit="°"
+                  value={part.direction ?? 0}
+                  step={15}
+                  decimals={0}
+                  min={0}
+                  max={345}
+                  disabled={busy}
+                  onChange={(direction) => actions.part(part.id, { direction })}
+                />
+              {/if}
+            </div>
+          {/if}
         {/if}
       </div>
     {:else}

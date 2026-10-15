@@ -319,9 +319,22 @@ test('only a rendered Google surface accepts endpoint selections', async () => {
     calls.click({ position: { ...pixel, hit } });
   }
   assert.equal(calls.misses, 2);
+  // A tap on a marker picks the marker's own point: the map has no depth beneath it.
+  sdk.SceneTransforms = {
+    worldToWindowCoordinates: (scene, at) => new Vector(at.longitude * 10, at.latitude * 10, 0),
+  };
+  map.setMarkers([{ id: 'corner-0', kind: 'corner', point: initial, label: '1' }]);
+  calls.click({ position: new Vector(initial.longitude * 10 + 5, initial.latitude * 10 - 5, 0) });
+  assert.deepEqual(calls.selected.at(-1), initial);
+  map.setMarkers([]);
+  calls.selected.pop();
+  // A marker on the surface, such as an outline's first corner tapped again, is looked through.
+  const marker = { id: { point: {} }, primitive: {} };
+  calls.click({ position: { ...pixel, hit: marker, below: [marker, { primitive: tile }] } });
+  assert.equal(calls.selected.length, 2);
   map.destroy();
   click();
-  assert.equal(calls.selected.length, 1);
+  assert.equal(calls.selected.length, 2);
   assert.equal(calls.handlerDestroyed, true);
 });
 

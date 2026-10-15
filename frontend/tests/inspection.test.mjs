@@ -26,6 +26,7 @@ const {
   estimate,
   failLookup,
   failPlanning,
+  finishArea,
   finishOutline,
   inspectionRequest,
   instruction,
@@ -272,17 +273,35 @@ test('a cut removes a part of every block through the full height', () => {
   assert.match(instruction(whole), /whole structure/);
 });
 
-test('looked-up outlines become blocks with their heights and credit', () => {
+test('an area drawn around buildings starts their lookup, and blocks keep their credit', () => {
   let state = beginPick(selectPoint(createInspection(), ground), 'building');
-  assert.match(instruction(state), /building/);
-  assert.equal(selectPoint(state, at(1, 1)), state, 'the workspace performs the lookup');
-  state = beginLookup(state);
+  assert.match(instruction(state), /corner 1 of the area/);
+  assert.match(instruction(finishArea(state)), /three corners/, 'three corners at least');
+  state = selectPoint(state, at(-30, -30));
+  state = selectPoint(state, at(30, -30));
+  state = selectPoint(state, at(30, 30));
+  assert.equal(state.corners.length, 3);
+  assert.equal(state.lookingUp, false);
+  // Tapping the first corner again closes the area and starts the lookup.
+  state = selectPoint(state, at(-30.5, -29.5));
+  assert.equal(state.area.length, 3);
+  assert.deepEqual(state.corners, []);
+  assert.equal(state.selecting, null);
   assert.equal(state.lookingUp, true);
-  assert.match(instruction(state), /Looking up/);
+  assert.match(instruction(state), /Finding the buildings/);
   assert.equal(beginPick(state, 'box'), state, 'no other tool while looking up');
+  assert.equal(beginLookup(state), state, 'one lookup at a time');
   const failed = failLookup(state, 'Nothing here.');
   assert.equal(failed.lookingUp, false);
   assert.equal(instruction(failed), 'Nothing here.');
+  // The same area can be looked up again, in another source.
+  assert.equal(beginLookup(failed).lookingUp, true);
+  // Finish area closes it too.
+  const drawn = [at(0, 0), at(20, 0), at(20, 20)].reduce(
+    (s, p) => selectPoint(s, p),
+    beginPick(selectPoint(createInspection(), ground), 'building'),
+  );
+  assert.equal(finishOutline(drawn).lookingUp, true);
   state = addRectangles(
     state,
     { center: ground, rotation: 10 },
