@@ -1,0 +1,6694 @@
+{
+ "format": "drone-traj.osm-buildings",
+ "version": 1,
+ "point": {
+  "latitude": 48.1365,
+  "longitude": 11.5758
+ },
+ "radius": 150.0,
+ "attribution": "© OpenStreetMap contributors",
+ "license": "ODbL-1.0",
+ "target": {
+  "id": "way/228534603",
+  "name": "St. Peter",
+  "outline": [
+   [
+    11.575494,
+    48.1364416
+   ],
+   [
+    11.5755245,
+    48.1364366
+   ],
+   [
+    11.5755875,
+    48.1364262
+   ],
+   [
+    11.5755813,
+    48.1364093
+   ],
+   [
+    11.5756356,
+    48.1364004
+   ],
+   [
+    11.5762352,
+    48.1363014
+   ],
+   [
+    11.5762414,
+    48.1363183
+   ],
+   [
+    11.5762642,
+    48.1362852
+   ],
+   [
+    11.5763396,
+    48.136273
+   ],
+   [
+    11.5763851,
+    48.1362949
+   ],
+   [
+    11.5764586,
+    48.1363035
+   ],
+   [
+    11.5765509,
+    48.136342
+   ],
+   [
+    11.5765839,
+    48.1364401
+   ],
+   [
+    11.5765404,
+    48.1364821
+   ],
+   [
+    11.5765255,
+    48.1364965
+   ],
+   [
+    11.5764683,
+    48.1365226
+   ],
+   [
+    11.5764433,
+    48.1365569
+   ],
+   [
+    11.576368,
+    48.1365691
+   ],
+   [
+    11.5763258,
+    48.1365458
+   ],
+   [
+    11.5763313,
+    48.1365608
+   ],
+   [
+    11.5757414,
+    48.1366582
+   ],
+   [
+    11.5756774,
+    48.1366687
+   ],
+   [
+    11.5756715,
+    48.1366527
+   ],
+   [
+    11.575578,
+    48.1366681
+   ],
+   [
+    11.575558,
+    48.1366142
+   ],
+   [
+    11.5755525,
+    48.1366172
+   ],
+   [
+    11.5755298,
+    48.1366157
+   ],
+   [
+    11.5755153,
+    48.1366039
+   ],
+   [
+    11.5755175,
+    48.1365886
+   ],
+   [
+    11.5755269,
+    48.1365834
+   ],
+   [
+    11.5755177,
+    48.136559
+   ],
+   [
+    11.5755082,
+    48.1365332
+   ],
+   [
+    11.5754964,
+    48.136532
+   ],
+   [
+    11.5754831,
+    48.1365196
+   ],
+   [
+    11.5754867,
+    48.1365045
+   ],
+   [
+    11.5755054,
+    48.1364955
+   ],
+   [
+    11.5755144,
+    48.1364965
+   ]
+  ],
+  "holes": [],
+  "height": 91.0,
+  "min_height": null,
+  "levels": null,
+  "min_level": null,
+  "roof": {
+   "shape": "gabled",
+   "height": null,
+   "levels": null,
+   "angle": null,
+   "direction": null,
+   "orientation": null
+  },
+  "parts": [
+   {
+    "id": "way/228534639",
+    "name": null,
+    "part": "yes",
+    "outline": [
+     [
+      11.576263,
+      48.1363766
+     ],
+     [
+      11.5756092,
+      48.1364845
+     ],
+     [
+      11.5756296,
+      48.1365397
+     ],
+     [
+      11.5756499,
+      48.1365945
+     ],
+     [
+      11.5763038,
+      48.1364866
+     ],
+     [
+      11.5762835,
+      48.1364318
+     ]
+    ],
+    "holes": [],
+    "height": 28.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": null,
+     "height": null,
+     "levels": null,
+     "angle": null,
+     "direction": null,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225910817",
+    "name": null,
+    "part": "yes",
+    "outline": [
+     [
+      11.5763038,
+      48.1364866
+     ],
+     [
+      11.5763202,
+      48.1365308
+     ],
+     [
+      11.5763258,
+      48.1365458
+     ],
+     [
+      11.576368,
+      48.1365691
+     ],
+     [
+      11.5764433,
+      48.1365569
+     ],
+     [
+      11.5764683,
+      48.1365226
+     ],
+     [
+      11.5764629,
+      48.1365076
+     ],
+     [
+      11.5764468,
+      48.1364637
+     ],
+     [
+      11.5764754,
+      48.136459
+     ],
+     [
+      11.576502,
+      48.1364245
+     ],
+     [
+      11.5764829,
+      48.136376
+     ],
+     [
+      11.576435,
+      48.1363487
+     ],
+     [
+      11.5764065,
+      48.1363534
+     ],
+     [
+      11.5763908,
+      48.1363105
+     ],
+     [
+      11.5763851,
+      48.1362949
+     ],
+     [
+      11.5763396,
+      48.136273
+     ],
+     [
+      11.5762642,
+      48.1362852
+     ],
+     [
+      11.5762414,
+      48.1363183
+     ],
+     [
+      11.5762472,
+      48.1363338
+     ],
+     [
+      11.576263,
+      48.1363766
+     ],
+     [
+      11.5762835,
+      48.1364318
+     ]
+    ],
+    "holes": [],
+    "height": 28.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": null,
+     "height": null,
+     "levels": null,
+     "angle": null,
+     "direction": null,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225910820",
+    "name": null,
+    "part": "yes",
+    "outline": [
+     [
+      11.5756499,
+      48.1365945
+     ],
+     [
+      11.5756663,
+      48.1366387
+     ],
+     [
+      11.5763202,
+      48.1365308
+     ],
+     [
+      11.5763038,
+      48.1364866
+     ]
+    ],
+    "holes": [],
+    "height": 17.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "skillion",
+     "height": 2.0,
+     "levels": null,
+     "angle": null,
+     "direction": 20.0,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225910821",
+    "name": null,
+    "part": "yes",
+    "outline": [
+     [
+      11.5756092,
+      48.1364845
+     ],
+     [
+      11.576263,
+      48.1363766
+     ],
+     [
+      11.5762472,
+      48.1363338
+     ],
+     [
+      11.5755933,
+      48.1364417
+     ]
+    ],
+    "holes": [],
+    "height": 17.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "skillion",
+     "height": 2.0,
+     "levels": null,
+     "angle": null,
+     "direction": 200.0,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225910819",
+    "name": null,
+    "part": "yes",
+    "outline": [
+     [
+      11.5755933,
+      48.1364417
+     ],
+     [
+      11.5762472,
+      48.1363338
+     ],
+     [
+      11.5762414,
+      48.1363183
+     ],
+     [
+      11.5762352,
+      48.1363014
+     ],
+     [
+      11.5756356,
+      48.1364004
+     ],
+     [
+      11.5755813,
+      48.1364093
+     ],
+     [
+      11.5755875,
+      48.1364262
+     ]
+    ],
+    "holes": [],
+    "height": 12.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "skillion",
+     "height": 1.0,
+     "levels": null,
+     "angle": null,
+     "direction": 200.0,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225910818",
+    "name": null,
+    "part": "yes",
+    "outline": [
+     [
+      11.5756663,
+      48.1366387
+     ],
+     [
+      11.5756715,
+      48.1366527
+     ],
+     [
+      11.5756774,
+      48.1366687
+     ],
+     [
+      11.5757414,
+      48.1366582
+     ],
+     [
+      11.5763313,
+      48.1365608
+     ],
+     [
+      11.5763258,
+      48.1365458
+     ],
+     [
+      11.5763202,
+      48.1365308
+     ]
+    ],
+    "holes": [],
+    "height": 12.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "skillion",
+     "height": 1.0,
+     "levels": null,
+     "angle": null,
+     "direction": 20.0,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225984495",
+    "name": null,
+    "part": "yes",
+    "outline": [
+     [
+      11.5764629,
+      48.1365076
+     ],
+     [
+      11.5764683,
+      48.1365226
+     ],
+     [
+      11.5765255,
+      48.1364965
+     ],
+     [
+      11.5765404,
+      48.1364821
+     ],
+     [
+      11.5765839,
+      48.1364401
+     ],
+     [
+      11.5765509,
+      48.136342
+     ],
+     [
+      11.5764586,
+      48.1363035
+     ],
+     [
+      11.5763851,
+      48.1362949
+     ],
+     [
+      11.5763908,
+      48.1363105
+     ],
+     [
+      11.5764065,
+      48.1363534
+     ],
+     [
+      11.576435,
+      48.1363487
+     ],
+     [
+      11.5764829,
+      48.136376
+     ],
+     [
+      11.576502,
+      48.1364245
+     ],
+     [
+      11.5764754,
+      48.136459
+     ],
+     [
+      11.5764468,
+      48.1364637
+     ]
+    ],
+    "holes": [],
+    "height": 10.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "skillion",
+     "height": 5.0,
+     "levels": null,
+     "angle": null,
+     "direction": 110.0,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/35903317",
+    "name": "Turm Sankt Peter",
+    "part": "yes",
+    "outline": [
+     [
+      11.5755684,
+      48.136608
+     ],
+     [
+      11.5756499,
+      48.1365945
+     ],
+     [
+      11.5756296,
+      48.1365397
+     ],
+     [
+      11.5756092,
+      48.1364845
+     ],
+     [
+      11.5755276,
+      48.136498
+     ],
+     [
+      11.5755379,
+      48.1365256
+     ],
+     [
+      11.5755582,
+      48.1365804
+     ]
+    ],
+    "holes": [],
+    "height": 60.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "dome",
+     "height": null,
+     "levels": null,
+     "angle": null,
+     "direction": null,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225717101",
+    "name": null,
+    "part": "tower",
+    "outline": [
+     [
+      11.5755276,
+      48.136498
+     ],
+     [
+      11.5756092,
+      48.1364845
+     ],
+     [
+      11.5755933,
+      48.1364417
+     ],
+     [
+      11.5755875,
+      48.1364262
+     ],
+     [
+      11.5755245,
+      48.1364366
+     ],
+     [
+      11.575494,
+      48.1364416
+     ],
+     [
+      11.5755144,
+      48.1364965
+     ],
+     [
+      11.5755157,
+      48.1364999
+     ]
+    ],
+    "holes": [],
+    "height": 40.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "skillion",
+     "height": 5.0,
+     "levels": null,
+     "angle": null,
+     "direction": 200.0,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225717105",
+    "name": null,
+    "part": "tower",
+    "outline": [
+     [
+      11.575578,
+      48.1366681
+     ],
+     [
+      11.5756715,
+      48.1366527
+     ],
+     [
+      11.5756663,
+      48.1366387
+     ],
+     [
+      11.5756499,
+      48.1365945
+     ],
+     [
+      11.5755684,
+      48.136608
+     ],
+     [
+      11.5755564,
+      48.13661
+     ],
+     [
+      11.575558,
+      48.1366142
+     ]
+    ],
+    "holes": [],
+    "height": 40.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "skillion",
+     "height": 5.0,
+     "levels": null,
+     "angle": null,
+     "direction": 20.0,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225984496",
+    "name": null,
+    "part": "tower",
+    "outline": [
+     [
+      11.5755748,
+      48.1365637
+     ],
+     [
+      11.5755865,
+      48.1365667
+     ],
+     [
+      11.5755991,
+      48.1365664
+     ],
+     [
+      11.5756105,
+      48.1365629
+     ],
+     [
+      11.5756191,
+      48.1365568
+     ],
+     [
+      11.5756237,
+      48.1365484
+     ],
+     [
+      11.575623,
+      48.13654
+     ],
+     [
+      11.5756179,
+      48.1365329
+     ],
+     [
+      11.5756087,
+      48.1365271
+     ],
+     [
+      11.5755969,
+      48.1365242
+     ],
+     [
+      11.5755843,
+      48.1365245
+     ],
+     [
+      11.5755729,
+      48.136528
+     ],
+     [
+      11.5755644,
+      48.1365341
+     ],
+     [
+      11.5755598,
+      48.1365423
+     ],
+     [
+      11.5755604,
+      48.1365504
+     ],
+     [
+      11.5755654,
+      48.1365578
+     ]
+    ],
+    "holes": [],
+    "height": 91.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "pyramidal",
+     "height": 25.0,
+     "levels": null,
+     "angle": null,
+     "direction": null,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225987429",
+    "name": null,
+    "part": "tower",
+    "outline": [
+     [
+      11.5755379,
+      48.1365256
+     ],
+     [
+      11.5755416,
+      48.1365104
+     ],
+     [
+      11.5755282,
+      48.1364979
+     ],
+     [
+      11.5755144,
+      48.1364965
+     ],
+     [
+      11.5755054,
+      48.1364955
+     ],
+     [
+      11.5754867,
+      48.1365045
+     ],
+     [
+      11.5754831,
+      48.1365196
+     ],
+     [
+      11.5754964,
+      48.136532
+     ],
+     [
+      11.5755082,
+      48.1365332
+     ],
+     [
+      11.5755189,
+      48.1365345
+     ]
+    ],
+    "holes": [],
+    "height": 20.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "pyramidal",
+     "height": 4.0,
+     "levels": null,
+     "angle": null,
+     "direction": null,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225987428",
+    "name": null,
+    "part": "tower",
+    "outline": [
+     [
+      11.5755704,
+      48.1366075
+     ],
+     [
+      11.5755728,
+      48.1365923
+     ],
+     [
+      11.5755582,
+      48.1365804
+     ],
+     [
+      11.5755353,
+      48.1365788
+     ],
+     [
+      11.5755269,
+      48.1365834
+     ],
+     [
+      11.5755175,
+      48.1365886
+     ],
+     [
+      11.5755153,
+      48.1366039
+     ],
+     [
+      11.5755298,
+      48.1366157
+     ],
+     [
+      11.5755525,
+      48.1366172
+     ],
+     [
+      11.575558,
+      48.1366142
+     ]
+    ],
+    "holes": [],
+    "height": 20.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "pyramidal",
+     "height": 4.0,
+     "levels": null,
+     "angle": null,
+     "direction": null,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225910823",
+    "name": null,
+    "part": "tower",
+    "outline": [
+     [
+      11.5764855,
+      48.1364864
+     ],
+     [
+      11.5764886,
+      48.1364714
+     ],
+     [
+      11.5764754,
+      48.136459
+     ],
+     [
+      11.5764527,
+      48.1364571
+     ],
+     [
+      11.5764343,
+      48.1364663
+     ],
+     [
+      11.5764312,
+      48.1364813
+     ],
+     [
+      11.5764451,
+      48.1364935
+     ],
+     [
+      11.5764674,
+      48.1364955
+     ]
+    ],
+    "holes": [],
+    "height": 30.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "dome",
+     "height": 4.68,
+     "levels": null,
+     "angle": null,
+     "direction": null,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225910822",
+    "name": null,
+    "part": "tower",
+    "outline": [
+     [
+      11.576435,
+      48.1363487
+     ],
+     [
+      11.5764385,
+      48.1363341
+     ],
+     [
+      11.576425,
+      48.136322
+     ],
+     [
+      11.5764029,
+      48.1363199
+     ],
+     [
+      11.5763847,
+      48.1363292
+     ],
+     [
+      11.5763819,
+      48.1363439
+     ],
+     [
+      11.5763956,
+      48.1363558
+     ],
+     [
+      11.5764178,
+      48.1363577
+     ]
+    ],
+    "holes": [],
+    "height": 30.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "dome",
+     "height": 4.68,
+     "levels": null,
+     "angle": null,
+     "direction": null,
+     "orientation": null
+    }
+   },
+   {
+    "id": "way/225987427",
+    "name": null,
+    "part": "yes",
+    "outline": [
+     [
+      11.5755269,
+      48.1365834
+     ],
+     [
+      11.5755177,
+      48.136559
+     ],
+     [
+      11.5755082,
+      48.1365332
+     ],
+     [
+      11.5755189,
+      48.1365345
+     ],
+     [
+      11.5755379,
+      48.1365256
+     ],
+     [
+      11.5755582,
+      48.1365804
+     ],
+     [
+      11.5755353,
+      48.1365788
+     ]
+    ],
+    "holes": [],
+    "height": 12.0,
+    "min_height": null,
+    "levels": null,
+    "min_level": null,
+    "roof": {
+     "shape": "skillion",
+     "height": 1.0,
+     "levels": null,
+     "angle": null,
+     "direction": 290.0,
+     "orientation": null
+    }
+   }
+  ],
+  "parts_complete": true,
+  "attribution": "© OpenStreetMap contributors"
+ },
+ "surroundings": [
+  {
+   "id": "way/1426404018",
+   "name": null,
+   "outline": [
+    [
+     11.5755591,
+     48.1364286
+    ],
+    [
+     11.5755767,
+     48.1364255
+    ],
+    [
+     11.5755722,
+     48.1364141
+    ],
+    [
+     11.5755547,
+     48.1364172
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/46511746",
+   "name": null,
+   "outline": [
+    [
+     11.5761703,
+     48.1368488
+    ],
+    [
+     11.576108,
+     48.1366993
+    ],
+    [
+     11.5759909,
+     48.1367203
+    ],
+    [
+     11.5759853,
+     48.1367014
+    ],
+    [
+     11.5757041,
+     48.1367437
+    ],
+    [
+     11.5757134,
+     48.1367717
+    ],
+    [
+     11.5758036,
+     48.1369401
+    ],
+    [
+     11.5758328,
+     48.1369512
+    ],
+    [
+     11.5760375,
+     48.1369167
+    ],
+    [
+     11.57618,
+     48.1368736
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80965663",
+   "name": null,
+   "outline": [
+    [
+     11.5756449,
+     48.1362838
+    ],
+    [
+     11.5755615,
+     48.1361837
+    ],
+    [
+     11.5754357,
+     48.1362305
+    ],
+    [
+     11.5755191,
+     48.1363305
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80965681",
+   "name": null,
+   "outline": [
+    [
+     11.5757905,
+     48.1362315
+    ],
+    [
+     11.5757084,
+     48.1361309
+    ],
+    [
+     11.5755615,
+     48.1361837
+    ],
+    [
+     11.5756449,
+     48.1362838
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80965583",
+   "name": null,
+   "outline": [
+    [
+     11.5755191,
+     48.1363305
+    ],
+    [
+     11.5754357,
+     48.1362305
+    ],
+    [
+     11.5753283,
+     48.1362666
+    ],
+    [
+     11.5752914,
+     48.1362296
+    ],
+    [
+     11.5751237,
+     48.136286
+    ],
+    [
+     11.5752747,
+     48.1364231
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80965626",
+   "name": null,
+   "outline": [
+    [
+     11.5759485,
+     48.1361739
+    ],
+    [
+     11.575957,
+     48.1361513
+    ],
+    [
+     11.5758771,
+     48.1361337
+    ],
+    [
+     11.5758409,
+     48.1360853
+    ],
+    [
+     11.5757084,
+     48.1361309
+    ],
+    [
+     11.5757905,
+     48.1362315
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80510217",
+   "name": null,
+   "outline": [
+    [
+     11.5761703,
+     48.1368488
+    ],
+    [
+     11.576336,
+     48.136818
+    ],
+    [
+     11.5763111,
+     48.1367583
+    ],
+    [
+     11.5762737,
+     48.1366685
+    ],
+    [
+     11.576108,
+     48.1366993
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/858537733",
+   "name": null,
+   "outline": [
+    [
+     11.5753462,
+     48.1366348
+    ],
+    [
+     11.5753511,
+     48.1366387
+    ],
+    [
+     11.5754923,
+     48.1367641
+    ],
+    [
+     11.5755181,
+     48.1367901
+    ],
+    [
+     11.5755844,
+     48.1368569
+    ],
+    [
+     11.5756248,
+     48.1369071
+    ],
+    [
+     11.5753195,
+     48.1370081
+    ],
+    [
+     11.5751035,
+     48.1367961
+    ],
+    [
+     11.5752079,
+     48.1367596
+    ],
+    [
+     11.5751614,
+     48.1367186
+    ],
+    [
+     11.575159,
+     48.1367151
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 7,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990503",
+   "name": null,
+   "outline": [
+    [
+     11.5749483,
+     48.136586
+    ],
+    [
+     11.5750657,
+     48.1366579
+    ],
+    [
+     11.575159,
+     48.1367151
+    ],
+    [
+     11.5753462,
+     48.1366348
+    ],
+    [
+     11.5751179,
+     48.1364743
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/233922677",
+   "name": null,
+   "outline": [
+    [
+     11.5762548,
+     48.1360117
+    ],
+    [
+     11.5759357,
+     48.135953
+    ],
+    [
+     11.5758587,
+     48.1360508
+    ],
+    [
+     11.575977,
+     48.1360819
+    ],
+    [
+     11.575957,
+     48.1361513
+    ],
+    [
+     11.5759485,
+     48.1361739
+    ],
+    [
+     11.5761354,
+     48.1362084
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/453524325",
+   "name": null,
+   "outline": [
+    [
+     11.5765476,
+     48.1366778
+    ],
+    [
+     11.5765014,
+     48.1366217
+    ],
+    [
+     11.5762737,
+     48.1366685
+    ],
+    [
+     11.5763111,
+     48.1367583
+    ],
+    [
+     11.576336,
+     48.136818
+    ],
+    [
+     11.5764044,
+     48.1367956
+    ],
+    [
+     11.5765869,
+     48.1367224
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990449",
+   "name": null,
+   "outline": [
+    [
+     11.5752914,
+     48.1362296
+    ],
+    [
+     11.5752637,
+     48.1361998
+    ],
+    [
+     11.5752361,
+     48.1361701
+    ],
+    [
+     11.5752106,
+     48.1361397
+    ],
+    [
+     11.5750465,
+     48.1362256
+    ],
+    [
+     11.5750982,
+     48.136266
+    ],
+    [
+     11.5751237,
+     48.136286
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990479",
+   "name": null,
+   "outline": [
+    [
+     11.575622,
+     48.1359806
+    ],
+    [
+     11.5756521,
+     48.1359929
+    ],
+    [
+     11.5758503,
+     48.1360645
+    ],
+    [
+     11.5758587,
+     48.1360508
+    ],
+    [
+     11.5759357,
+     48.135953
+    ],
+    [
+     11.5760225,
+     48.135852
+    ],
+    [
+     11.5758598,
+     48.13579
+    ],
+    [
+     11.5758009,
+     48.135768
+    ],
+    [
+     11.5756598,
+     48.1358277
+    ],
+    [
+     11.5754948,
+     48.1359718
+    ],
+    [
+     11.5754064,
+     48.136051
+    ],
+    [
+     11.5753179,
+     48.1360911
+    ],
+    [
+     11.5752106,
+     48.1361397
+    ],
+    [
+     11.5752361,
+     48.1361701
+    ],
+    [
+     11.5755023,
+     48.1360963
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/233922676",
+   "name": null,
+   "outline": [
+    [
+     11.5749483,
+     48.136586
+    ],
+    [
+     11.5751179,
+     48.1364743
+    ],
+    [
+     11.5750173,
+     48.1364266
+    ],
+    [
+     11.5748806,
+     48.1363633
+    ],
+    [
+     11.5747469,
+     48.1363182
+    ],
+    [
+     11.5747342,
+     48.1363139
+    ],
+    [
+     11.574701,
+     48.1363027
+    ],
+    [
+     11.5746349,
+     48.1362847
+    ],
+    [
+     11.5745245,
+     48.1362546
+    ],
+    [
+     11.5744812,
+     48.1363841
+    ],
+    [
+     11.574577,
+     48.1364061
+    ],
+    [
+     11.5746349,
+     48.1364225
+    ],
+    [
+     11.5746811,
+     48.1364353
+    ],
+    [
+     11.5746599,
+     48.1364765
+    ],
+    [
+     11.5748989,
+     48.1365594
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": [
+    {
+     "id": "way/1516171395",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5746811,
+       48.1364353
+      ],
+      [
+       11.5746599,
+       48.1364765
+      ],
+      [
+       11.5748989,
+       48.1365594
+      ],
+      [
+       11.5749483,
+       48.136586
+      ],
+      [
+       11.5751179,
+       48.1364743
+      ],
+      [
+       11.5750173,
+       48.1364266
+      ],
+      [
+       11.5748806,
+       48.1363633
+      ],
+      [
+       11.5747469,
+       48.1363182
+      ]
+     ],
+     "holes": [],
+     "height": null,
+     "min_height": null,
+     "levels": 5,
+     "min_level": null,
+     "roof": {
+      "shape": null,
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/1516171396",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5746811,
+       48.1364353
+      ],
+      [
+       11.574577,
+       48.1364061
+      ],
+      [
+       11.5744812,
+       48.1363841
+      ],
+      [
+       11.5745245,
+       48.1362546
+      ],
+      [
+       11.5746349,
+       48.1362847
+      ],
+      [
+       11.574701,
+       48.1363027
+      ],
+      [
+       11.5747469,
+       48.1363182
+      ]
+     ],
+     "holes": [],
+     "height": null,
+     "min_height": 6.0,
+     "levels": 5,
+     "min_level": null,
+     "roof": {
+      "shape": null,
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "way/80510223",
+   "name": null,
+   "outline": [
+    [
+     11.5765014,
+     48.1366217
+    ],
+    [
+     11.5765476,
+     48.1366778
+    ],
+    [
+     11.5765869,
+     48.1367224
+    ],
+    [
+     11.576782,
+     48.1365875
+    ],
+    [
+     11.5767448,
+     48.1365631
+    ],
+    [
+     11.5766811,
+     48.1365179
+    ],
+    [
+     11.5765722,
+     48.1365951
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 2,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/46511745",
+   "name": null,
+   "outline": [
+    [
+     11.5767909,
+     48.1365419
+    ],
+    [
+     11.5769351,
+     48.1364847
+    ],
+    [
+     11.5766765,
+     48.1362207
+    ],
+    [
+     11.5764483,
+     48.1360544
+    ],
+    [
+     11.5764153,
+     48.1360559
+    ],
+    [
+     11.5763433,
+     48.1361572
+    ],
+    [
+     11.5764995,
+     48.1361976
+    ],
+    [
+     11.5765601,
+     48.1362417
+    ],
+    [
+     11.5767317,
+     48.1364162
+    ],
+    [
+     11.5766991,
+     48.1364293
+    ],
+    [
+     11.5766831,
+     48.1364587
+    ],
+    [
+     11.5767121,
+     48.1364802
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990434",
+   "name": null,
+   "outline": [
+    [
+     11.5754948,
+     48.1359718
+    ],
+    [
+     11.575419,
+     48.1358985
+    ],
+    [
+     11.5753933,
+     48.1359102
+    ],
+    [
+     11.575199,
+     48.1357288
+    ],
+    [
+     11.5750234,
+     48.1358087
+    ],
+    [
+     11.5753179,
+     48.1360911
+    ],
+    [
+     11.5754064,
+     48.136051
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/443120932",
+   "name": null,
+   "outline": [
+    [
+     11.5748874,
+     48.1359569
+    ],
+    [
+     11.5748772,
+     48.1358621
+    ],
+    [
+     11.5748904,
+     48.135821
+    ],
+    [
+     11.5749255,
+     48.1357795
+    ],
+    [
+     11.5749839,
+     48.1357498
+    ],
+    [
+     11.5751353,
+     48.1356778
+    ],
+    [
+     11.5753528,
+     48.1355743
+    ],
+    [
+     11.575448,
+     48.1356662
+    ],
+    [
+     11.5753964,
+     48.1356895
+    ],
+    [
+     11.5755364,
+     48.1358281
+    ],
+    [
+     11.5754068,
+     48.1358868
+    ],
+    [
+     11.575419,
+     48.1358985
+    ],
+    [
+     11.5753933,
+     48.1359102
+    ],
+    [
+     11.575199,
+     48.1357288
+    ],
+    [
+     11.5750234,
+     48.1358087
+    ],
+    [
+     11.5753179,
+     48.1360911
+    ],
+    [
+     11.5752106,
+     48.1361397
+    ],
+    [
+     11.5749781,
+     48.1359837
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "flat",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990476",
+   "name": null,
+   "outline": [
+    [
+     11.5752106,
+     48.1361397
+    ],
+    [
+     11.5749781,
+     48.1359837
+    ],
+    [
+     11.5748874,
+     48.1359569
+    ],
+    [
+     11.5748616,
+     48.1359494
+    ],
+    [
+     11.5748418,
+     48.1359437
+    ],
+    [
+     11.5748367,
+     48.1359811
+    ],
+    [
+     11.5748199,
+     48.1361037
+    ],
+    [
+     11.5748597,
+     48.1361165
+    ],
+    [
+     11.5749204,
+     48.1361359
+    ],
+    [
+     11.5749697,
+     48.1361706
+    ],
+    [
+     11.5750465,
+     48.1362256
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990410",
+   "name": null,
+   "outline": [
+    [
+     11.5750043,
+     48.1368386
+    ],
+    [
+     11.5751703,
+     48.1370426
+    ],
+    [
+     11.5753195,
+     48.1370081
+    ],
+    [
+     11.5751035,
+     48.1367961
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/52101273",
+   "name": null,
+   "outline": [
+    [
+     11.5762548,
+     48.1360117
+    ],
+    [
+     11.5762906,
+     48.1359522
+    ],
+    [
+     11.5760225,
+     48.135852
+    ],
+    [
+     11.5759357,
+     48.135953
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 2,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990369",
+   "name": null,
+   "outline": [
+    [
+     11.5756598,
+     48.1358277
+    ],
+    [
+     11.5758009,
+     48.135768
+    ],
+    [
+     11.5756195,
+     48.1355927
+    ],
+    [
+     11.575448,
+     48.1356662
+    ],
+    [
+     11.5753964,
+     48.1356895
+    ],
+    [
+     11.5755364,
+     48.1358281
+    ],
+    [
+     11.5754068,
+     48.1358868
+    ],
+    [
+     11.575419,
+     48.1358985
+    ],
+    [
+     11.5754948,
+     48.1359718
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990413",
+   "name": null,
+   "outline": [
+    [
+     11.5748676,
+     48.1368904
+    ],
+    [
+     11.5750083,
+     48.1370722
+    ],
+    [
+     11.5751703,
+     48.1370426
+    ],
+    [
+     11.5750043,
+     48.1368386
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990382",
+   "name": null,
+   "outline": [
+    [
+     11.5745785,
+     48.1365951
+    ],
+    [
+     11.5747909,
+     48.1367142
+    ],
+    [
+     11.57486,
+     48.1366594
+    ],
+    [
+     11.5746475,
+     48.1365402
+    ],
+    [
+     11.574626,
+     48.1365573
+    ],
+    [
+     11.5745966,
+     48.1365807
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/291585566",
+   "name": "Talbrucktor",
+   "outline": [
+    [
+     11.576869,
+     48.1367245
+    ],
+    [
+     11.5769374,
+     48.1366824
+    ],
+    [
+     11.5768621,
+     48.1366279
+    ],
+    [
+     11.5767937,
+     48.13667
+    ]
+   ],
+   "holes": [],
+   "height": 40.0,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": 8.0,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": [
+    {
+     "id": "way/291585572",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5768307,
+       48.1366861
+      ],
+      [
+       11.5768515,
+       48.1367002
+      ],
+      [
+       11.5768812,
+       48.1366999
+      ],
+      [
+       11.5769017,
+       48.1366854
+      ],
+      [
+       11.5769012,
+       48.136666
+      ],
+      [
+       11.5768807,
+       48.1366514
+      ],
+      [
+       11.5768517,
+       48.1366517
+      ],
+      [
+       11.5768305,
+       48.1366663
+      ]
+     ],
+     "holes": [],
+     "height": 48.0,
+     "min_height": 32.0,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": null,
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/291585569",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.576833,
+       48.1366851
+      ],
+      [
+       11.5768524,
+       48.136698
+      ],
+      [
+       11.5768798,
+       48.1366979
+      ],
+      [
+       11.5768991,
+       48.1366849
+      ],
+      [
+       11.576899,
+       48.1366666
+      ],
+      [
+       11.5768795,
+       48.1366538
+      ],
+      [
+       11.5768522,
+       48.1366538
+      ],
+      [
+       11.5768329,
+       48.1366668
+      ]
+     ],
+     "holes": [],
+     "height": 56.0,
+     "min_height": 48.0,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "pyramidal",
+      "height": 10.0,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "way/4054817",
+   "name": "Altes Rathaus",
+   "outline": [
+    [
+     11.577361,
+     48.1368292
+    ],
+    [
+     11.5773148,
+     48.1367959
+    ],
+    [
+     11.5772507,
+     48.1367497
+    ],
+    [
+     11.5771973,
+     48.136711
+    ],
+    [
+     11.5771542,
+     48.1366803
+    ],
+    [
+     11.5771137,
+     48.136651
+    ],
+    [
+     11.5770642,
+     48.1366154
+    ],
+    [
+     11.5769454,
+     48.1366886
+    ],
+    [
+     11.5769374,
+     48.1366824
+    ],
+    [
+     11.576869,
+     48.1367245
+    ],
+    [
+     11.5768776,
+     48.1367306
+    ],
+    [
+     11.5767578,
+     48.1368048
+    ],
+    [
+     11.5768013,
+     48.1368361
+    ],
+    [
+     11.5768463,
+     48.1368686
+    ],
+    [
+     11.5768822,
+     48.1368953
+    ],
+    [
+     11.5769366,
+     48.1369336
+    ],
+    [
+     11.5770547,
+     48.1370186
+    ],
+    [
+     11.577208,
+     48.1369238
+    ]
+   ],
+   "holes": [],
+   "height": 25.0,
+   "min_height": null,
+   "levels": 2,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": [
+    {
+     "id": "way/869099325",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5769366,
+       48.1369336
+      ],
+      [
+       11.5770868,
+       48.1368457
+      ],
+      [
+       11.5772507,
+       48.1367497
+      ],
+      [
+       11.5771973,
+       48.136711
+      ],
+      [
+       11.5771542,
+       48.1366803
+      ],
+      [
+       11.5770642,
+       48.1366154
+      ],
+      [
+       11.5769454,
+       48.1366886
+      ],
+      [
+       11.5769374,
+       48.1366824
+      ],
+      [
+       11.576869,
+       48.1367245
+      ],
+      [
+       11.5768776,
+       48.1367306
+      ],
+      [
+       11.5767578,
+       48.1368048
+      ],
+      [
+       11.5768463,
+       48.1368686
+      ],
+      [
+       11.5768822,
+       48.1368953
+      ]
+     ],
+     "holes": [],
+     "height": 25.0,
+     "min_height": null,
+     "levels": 2,
+     "min_level": null,
+     "roof": {
+      "shape": "gabled",
+      "height": 12.5,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/869099324",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5770547,
+       48.1370186
+      ],
+      [
+       11.5769366,
+       48.1369336
+      ],
+      [
+       11.5770868,
+       48.1368457
+      ],
+      [
+       11.5772507,
+       48.1367497
+      ],
+      [
+       11.5773148,
+       48.1367959
+      ],
+      [
+       11.577361,
+       48.1368292
+      ],
+      [
+       11.577208,
+       48.1369238
+      ]
+     ],
+     "holes": [],
+     "height": 23.0,
+     "min_height": null,
+     "levels": 4,
+     "min_level": null,
+     "roof": {
+      "shape": "gabled",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": "across"
+     }
+    }
+   ]
+  },
+  {
+   "id": "way/80965632",
+   "name": null,
+   "outline": [
+    [
+     11.5763918,
+     48.1371171
+    ],
+    [
+     11.5764899,
+     48.137254
+    ],
+    [
+     11.5765844,
+     48.1373759
+    ],
+    [
+     11.5767539,
+     48.1373191
+    ],
+    [
+     11.576888,
+     48.1372674
+    ],
+    [
+     11.5768257,
+     48.1372003
+    ],
+    [
+     11.5770229,
+     48.1371158
+    ],
+    [
+     11.576886,
+     48.1370192
+    ],
+    [
+     11.5768514,
+     48.1369948
+    ],
+    [
+     11.5768061,
+     48.137019
+    ],
+    [
+     11.5767594,
+     48.1369865
+    ],
+    [
+     11.5767331,
+     48.1369958
+    ],
+    [
+     11.5765145,
+     48.1370735
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "quadruple_saltbox",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990492",
+   "name": null,
+   "outline": [
+    [
+     11.5747947,
+     48.1371222
+    ],
+    [
+     11.5750083,
+     48.1370722
+    ],
+    [
+     11.5748676,
+     48.1368904
+    ],
+    [
+     11.5748127,
+     48.1368617
+    ],
+    [
+     11.5747577,
+     48.136833
+    ],
+    [
+     11.5747804,
+     48.1368105
+    ],
+    [
+     11.5747565,
+     48.1367958
+    ],
+    [
+     11.5745387,
+     48.1369473
+    ],
+    [
+     11.5746081,
+     48.1369917
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "flat",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990454",
+   "name": null,
+   "outline": [
+    [
+     11.5743647,
+     48.1368323
+    ],
+    [
+     11.5745387,
+     48.1369473
+    ],
+    [
+     11.5747565,
+     48.1367958
+    ],
+    [
+     11.5746006,
+     48.1367057
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406519",
+   "name": null,
+   "outline": [
+    [
+     11.5748367,
+     48.1359811
+    ],
+    [
+     11.5748199,
+     48.1361037
+    ],
+    [
+     11.5745451,
+     48.1360363
+    ],
+    [
+     11.5746171,
+     48.1359025
+    ],
+    [
+     11.5746556,
+     48.1359139
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922674",
+   "name": null,
+   "outline": [
+    [
+     11.5766187,
+     48.1359216
+    ],
+    [
+     11.5767159,
+     48.1358755
+    ],
+    [
+     11.576785,
+     48.1359403
+    ],
+    [
+     11.5766877,
+     48.1359864
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922604",
+   "name": null,
+   "outline": [
+    [
+     11.5762121,
+     48.1357652
+    ],
+    [
+     11.576094,
+     48.1357192
+    ],
+    [
+     11.5762322,
+     48.1355611
+    ],
+    [
+     11.5763504,
+     48.1356071
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": "along"
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922675",
+   "name": null,
+   "outline": [
+    [
+     11.5765009,
+     48.135849
+    ],
+    [
+     11.5765681,
+     48.135783
+    ],
+    [
+     11.5766679,
+     48.1358283
+    ],
+    [
+     11.5766006,
+     48.1358943
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922677",
+   "name": null,
+   "outline": [
+    [
+     11.5768952,
+     48.1361256
+    ],
+    [
+     11.5768168,
+     48.1360518
+    ],
+    [
+     11.5770506,
+     48.1359405
+    ],
+    [
+     11.577129,
+     48.1360143
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922615",
+   "name": null,
+   "outline": [
+    [
+     11.5764779,
+     48.1358094
+    ],
+    [
+     11.5763677,
+     48.1357586
+    ],
+    [
+     11.576531,
+     48.1356007
+    ],
+    [
+     11.5766412,
+     48.1356515
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/1204684363",
+   "name": null,
+   "outline": [
+    [
+     11.5746556,
+     48.1359139
+    ],
+    [
+     11.5746332,
+     48.1357708
+    ],
+    [
+     11.5748103,
+     48.1357593
+    ],
+    [
+     11.5748418,
+     48.1359437
+    ],
+    [
+     11.5748367,
+     48.1359811
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990427",
+   "name": null,
+   "outline": [
+    [
+     11.5741261,
+     48.1363396
+    ],
+    [
+     11.5740547,
+     48.1363667
+    ],
+    [
+     11.5739833,
+     48.1363937
+    ],
+    [
+     11.5740784,
+     48.13648
+    ],
+    [
+     11.5741279,
+     48.1365249
+    ],
+    [
+     11.5741704,
+     48.1365635
+    ],
+    [
+     11.574054,
+     48.1366345
+    ],
+    [
+     11.5741592,
+     48.1367046
+    ],
+    [
+     11.5743647,
+     48.1368323
+    ],
+    [
+     11.5746006,
+     48.1367057
+    ],
+    [
+     11.5743462,
+     48.1365506
+    ],
+    [
+     11.5743077,
+     48.136537
+    ],
+    [
+     11.5742291,
+     48.1364514
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/3810527",
+   "name": "Heilig Geist",
+   "outline": [
+    [
+     11.5769961,
+     48.1362395
+    ],
+    [
+     11.57698,
+     48.136246
+    ],
+    [
+     11.5769957,
+     48.1362633
+    ],
+    [
+     11.5770315,
+     48.1363026
+    ],
+    [
+     11.5771,
+     48.136378
+    ],
+    [
+     11.5771359,
+     48.1364174
+    ],
+    [
+     11.5771503,
+     48.1364333
+    ],
+    [
+     11.5771742,
+     48.1364236
+    ],
+    [
+     11.5776558,
+     48.136232
+    ],
+    [
+     11.5776886,
+     48.136219
+    ],
+    [
+     11.5777499,
+     48.1361946
+    ],
+    [
+     11.5777806,
+     48.1361789
+    ],
+    [
+     11.5777953,
+     48.1361585
+    ],
+    [
+     11.5777991,
+     48.1361435
+    ],
+    [
+     11.577792,
+     48.136122
+    ],
+    [
+     11.5778254,
+     48.1361076
+    ],
+    [
+     11.5777997,
+     48.1360795
+    ],
+    [
+     11.5777546,
+     48.1360302
+    ],
+    [
+     11.5776943,
+     48.135992
+    ],
+    [
+     11.5776613,
+     48.1359846
+    ],
+    [
+     11.5775807,
+     48.1359754
+    ],
+    [
+     11.5775015,
+     48.1359762
+    ],
+    [
+     11.5774931,
+     48.1359797
+    ],
+    [
+     11.5773627,
+     48.1360339
+    ],
+    [
+     11.577375,
+     48.1360445
+    ],
+    [
+     11.5772363,
+     48.1361006
+    ],
+    [
+     11.5772339,
+     48.136098
+    ],
+    [
+     11.577177,
+     48.1361211
+    ],
+    [
+     11.5771827,
+     48.1361274
+    ],
+    [
+     11.5770336,
+     48.1361878
+    ],
+    [
+     11.5770288,
+     48.1361826
+    ],
+    [
+     11.5769666,
+     48.1362069
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": [
+    {
+     "id": "way/362387487",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5771742,
+       48.1364236
+      ],
+      [
+       11.5776558,
+       48.136232
+      ],
+      [
+       11.5776886,
+       48.136219
+      ],
+      [
+       11.5777221,
+       48.1361897
+      ],
+      [
+       11.5777382,
+       48.1361431
+      ],
+      [
+       11.5777258,
+       48.1361096
+      ],
+      [
+       11.5776807,
+       48.1360603
+      ],
+      [
+       11.5776444,
+       48.1360398
+      ],
+      [
+       11.5775756,
+       48.1360277
+      ],
+      [
+       11.5775184,
+       48.1360317
+      ],
+      [
+       11.5774815,
+       48.1360424
+      ],
+      [
+       11.5774026,
+       48.1360748
+      ],
+      [
+       11.5772639,
+       48.136131
+      ],
+      [
+       11.577207,
+       48.136154
+      ],
+      [
+       11.5770578,
+       48.1362145
+      ],
+      [
+       11.5770038,
+       48.1362363
+      ],
+      [
+       11.5770897,
+       48.1363305
+      ],
+      [
+       11.5771239,
+       48.1363683
+      ],
+      [
+       11.5771597,
+       48.1364077
+      ]
+     ],
+     "holes": [],
+     "height": 27.0,
+     "min_height": null,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "gabled",
+      "height": 9.0,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": "along"
+     }
+    },
+    {
+     "id": "way/362434321",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.577375,
+       48.1360445
+      ],
+      [
+       11.5773627,
+       48.1360339
+      ],
+      [
+       11.5774931,
+       48.1359797
+      ],
+      [
+       11.5775015,
+       48.1359762
+      ],
+      [
+       11.5775807,
+       48.1359754
+      ],
+      [
+       11.5776613,
+       48.1359846
+      ],
+      [
+       11.5776943,
+       48.135992
+      ],
+      [
+       11.5777546,
+       48.1360302
+      ],
+      [
+       11.5776807,
+       48.1360603
+      ],
+      [
+       11.5776444,
+       48.1360398
+      ],
+      [
+       11.5775756,
+       48.1360277
+      ],
+      [
+       11.5775184,
+       48.1360317
+      ],
+      [
+       11.5774815,
+       48.1360424
+      ],
+      [
+       11.5774026,
+       48.1360748
+      ]
+     ],
+     "holes": [],
+     "height": null,
+     "min_height": null,
+     "levels": 1,
+     "min_level": null,
+     "roof": {
+      "shape": null,
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362435539",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5769961,
+       48.1362395
+      ],
+      [
+       11.5769666,
+       48.1362069
+      ],
+      [
+       11.5770288,
+       48.1361826
+      ],
+      [
+       11.5770336,
+       48.1361878
+      ],
+      [
+       11.5771827,
+       48.1361274
+      ],
+      [
+       11.577177,
+       48.1361211
+      ],
+      [
+       11.5772339,
+       48.136098
+      ],
+      [
+       11.5772363,
+       48.1361006
+      ],
+      [
+       11.577375,
+       48.1360445
+      ],
+      [
+       11.5774026,
+       48.1360748
+      ],
+      [
+       11.5772639,
+       48.136131
+      ],
+      [
+       11.577207,
+       48.136154
+      ],
+      [
+       11.5770578,
+       48.1362145
+      ],
+      [
+       11.5770038,
+       48.1362363
+      ]
+     ],
+     "holes": [],
+     "height": null,
+     "min_height": null,
+     "levels": 1,
+     "min_level": null,
+     "roof": {
+      "shape": null,
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/328231524",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5777221,
+       48.1361897
+      ],
+      [
+       11.5776886,
+       48.136219
+      ],
+      [
+       11.5777499,
+       48.1361946
+      ],
+      [
+       11.5777806,
+       48.1361789
+      ],
+      [
+       11.5777953,
+       48.1361585
+      ],
+      [
+       11.5777991,
+       48.1361435
+      ],
+      [
+       11.577792,
+       48.136122
+      ],
+      [
+       11.5778254,
+       48.1361076
+      ],
+      [
+       11.5777997,
+       48.1360795
+      ],
+      [
+       11.5777258,
+       48.1361096
+      ],
+      [
+       11.5777382,
+       48.1361431
+      ]
+     ],
+     "holes": [],
+     "height": null,
+     "min_height": null,
+     "levels": 1,
+     "min_level": null,
+     "roof": {
+      "shape": null,
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362405082",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5777258,
+       48.1361096
+      ],
+      [
+       11.5777997,
+       48.1360795
+      ],
+      [
+       11.5777546,
+       48.1360302
+      ],
+      [
+       11.5776807,
+       48.1360603
+      ]
+     ],
+     "holes": [],
+     "height": 18.0,
+     "min_height": null,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "flat",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362387485",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5777271,
+       48.136106
+      ],
+      [
+       11.5777946,
+       48.1360787
+      ],
+      [
+       11.5777533,
+       48.1360339
+      ],
+      [
+       11.5776866,
+       48.1360613
+      ]
+     ],
+     "holes": [],
+     "height": 37.0,
+     "min_height": 18.0,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "flat",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362467272",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5777276,
+       48.1361043
+      ],
+      [
+       11.5777915,
+       48.1360783
+      ],
+      [
+       11.5777527,
+       48.1360358
+      ],
+      [
+       11.5776887,
+       48.1360617
+      ]
+     ],
+     "holes": [],
+     "height": 50.0,
+     "min_height": 37.0,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "mansard",
+      "height": 5.0,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362434322",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5777285,
+       48.1361022
+      ],
+      [
+       11.5777889,
+       48.1360778
+      ],
+      [
+       11.5777519,
+       48.1360376
+      ],
+      [
+       11.577692,
+       48.1360621
+      ]
+     ],
+     "holes": [],
+     "height": 45.0,
+     "min_height": 37.0,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "onion",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362436996",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5769666,
+       48.1362069
+      ],
+      [
+       11.5769961,
+       48.1362395
+      ],
+      [
+       11.5770038,
+       48.1362363
+      ],
+      [
+       11.5770578,
+       48.1362145
+      ],
+      [
+       11.5770288,
+       48.1361826
+      ]
+     ],
+     "holes": [],
+     "height": null,
+     "min_height": null,
+     "levels": 1,
+     "min_level": null,
+     "roof": {
+      "shape": "onion",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362436995",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.577177,
+       48.1361211
+      ],
+      [
+       11.577207,
+       48.136154
+      ],
+      [
+       11.5772639,
+       48.136131
+      ],
+      [
+       11.5772339,
+       48.136098
+      ]
+     ],
+     "holes": [],
+     "height": null,
+     "min_height": null,
+     "levels": 1,
+     "min_level": null,
+     "roof": {
+      "shape": "onion",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362440457",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5771,
+       48.136378
+      ],
+      [
+       11.5770315,
+       48.1363026
+      ],
+      [
+       11.5770553,
+       48.1362929
+      ],
+      [
+       11.5770897,
+       48.1363305
+      ],
+      [
+       11.5771239,
+       48.1363683
+      ]
+     ],
+     "holes": [],
+     "height": 32.0,
+     "min_height": null,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "round",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": "across"
+     }
+    },
+    {
+     "id": "way/362440458",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5771,
+       48.136378
+      ],
+      [
+       11.5771359,
+       48.1364174
+      ],
+      [
+       11.5771597,
+       48.1364077
+      ],
+      [
+       11.5771239,
+       48.1363683
+      ]
+     ],
+     "holes": [],
+     "height": 27.0,
+     "min_height": null,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "skillion",
+      "height": 7.0,
+      "levels": null,
+      "angle": null,
+      "direction": 45.0,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362440455",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5769957,
+       48.1362633
+      ],
+      [
+       11.5770315,
+       48.1363026
+      ],
+      [
+       11.5770553,
+       48.1362929
+      ],
+      [
+       11.5770196,
+       48.1362536
+      ]
+     ],
+     "holes": [],
+     "height": 27.0,
+     "min_height": null,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "skillion",
+      "height": 7.0,
+      "levels": null,
+      "angle": null,
+      "direction": 215.0,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362388020",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.57698,
+       48.136246
+      ],
+      [
+       11.5769961,
+       48.1362395
+      ],
+      [
+       11.5770038,
+       48.1362363
+      ],
+      [
+       11.5770196,
+       48.1362536
+      ],
+      [
+       11.5769957,
+       48.1362633
+      ]
+     ],
+     "holes": [],
+     "height": 22.0,
+     "min_height": null,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "onion",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    },
+    {
+     "id": "way/362388021",
+     "name": null,
+     "part": "yes",
+     "outline": [
+      [
+       11.5771503,
+       48.1364333
+      ],
+      [
+       11.5771359,
+       48.1364174
+      ],
+      [
+       11.5771597,
+       48.1364077
+      ],
+      [
+       11.5771742,
+       48.1364236
+      ]
+     ],
+     "holes": [],
+     "height": 22.0,
+     "min_height": null,
+     "levels": null,
+     "min_level": null,
+     "roof": {
+      "shape": "onion",
+      "height": null,
+      "levels": null,
+      "angle": null,
+      "direction": null,
+      "orientation": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "way/30922571",
+   "name": null,
+   "outline": [
+    [
+     11.5759307,
+     48.1356318
+    ],
+    [
+     11.5760102,
+     48.1355732
+    ],
+    [
+     11.5760984,
+     48.1356269
+    ],
+    [
+     11.5760189,
+     48.1356854
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990400",
+   "name": null,
+   "outline": [
+    [
+     11.5756195,
+     48.1355927
+    ],
+    [
+     11.575448,
+     48.1356662
+    ],
+    [
+     11.5753528,
+     48.1355743
+    ],
+    [
+     11.5753097,
+     48.1355327
+    ],
+    [
+     11.5752971,
+     48.1355206
+    ],
+    [
+     11.5752232,
+     48.1355039
+    ],
+    [
+     11.5750562,
+     48.1355097
+    ],
+    [
+     11.575056,
+     48.135528
+    ],
+    [
+     11.5749908,
+     48.1355314
+    ],
+    [
+     11.5749898,
+     48.1355111
+    ],
+    [
+     11.5749586,
+     48.1355117
+    ],
+    [
+     11.5747689,
+     48.135524
+    ],
+    [
+     11.5747103,
+     48.1355399
+    ],
+    [
+     11.5746885,
+     48.1353888
+    ],
+    [
+     11.5749483,
+     48.1353754
+    ],
+    [
+     11.5752332,
+     48.1353596
+    ],
+    [
+     11.5752628,
+     48.1353579
+    ],
+    [
+     11.5754359,
+     48.1354137
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990433",
+   "name": null,
+   "outline": [
+    [
+     11.5742894,
+     48.136287
+    ],
+    [
+     11.5743865,
+     48.1364026
+    ],
+    [
+     11.5744812,
+     48.1363841
+    ],
+    [
+     11.5745245,
+     48.1362546
+    ],
+    [
+     11.5744327,
+     48.1362497
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922570",
+   "name": null,
+   "outline": [
+    [
+     11.5758328,
+     48.1355424
+    ],
+    [
+     11.575929,
+     48.1354968
+    ],
+    [
+     11.5759972,
+     48.1355611
+    ],
+    [
+     11.575901,
+     48.1356068
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990374",
+   "name": null,
+   "outline": [
+    [
+     11.5741261,
+     48.1363396
+    ],
+    [
+     11.5742291,
+     48.1364514
+    ],
+    [
+     11.5743865,
+     48.1364026
+    ],
+    [
+     11.5742894,
+     48.136287
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922676",
+   "name": null,
+   "outline": [
+    [
+     11.5770509,
+     48.1358832
+    ],
+    [
+     11.5769433,
+     48.1359342
+    ],
+    [
+     11.5767212,
+     48.1357256
+    ],
+    [
+     11.5768288,
+     48.1356745
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406561",
+   "name": null,
+   "outline": [
+    [
+     11.5745451,
+     48.1360363
+    ],
+    [
+     11.5743866,
+     48.1359939
+    ],
+    [
+     11.5743343,
+     48.1359797
+    ],
+    [
+     11.5743994,
+     48.1358894
+    ],
+    [
+     11.5744452,
+     48.1358601
+    ],
+    [
+     11.5744621,
+     48.1358648
+    ],
+    [
+     11.5746171,
+     48.1359025
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922522",
+   "name": null,
+   "outline": [
+    [
+     11.575746,
+     48.1354622
+    ],
+    [
+     11.5758393,
+     48.135418
+    ],
+    [
+     11.575906,
+     48.1354811
+    ],
+    [
+     11.5758127,
+     48.1355253
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80965518",
+   "name": null,
+   "outline": [
+    [
+     11.5770229,
+     48.1371158
+    ],
+    [
+     11.5768257,
+     48.1372003
+    ],
+    [
+     11.576888,
+     48.1372674
+    ],
+    [
+     11.5770356,
+     48.1374224
+    ],
+    [
+     11.5771001,
+     48.1373954
+    ],
+    [
+     11.5771651,
+     48.1374623
+    ],
+    [
+     11.5772151,
+     48.1374437
+    ],
+    [
+     11.5771873,
+     48.1374102
+    ],
+    [
+     11.5772113,
+     48.1373995
+    ],
+    [
+     11.577291,
+     48.1373648
+    ],
+    [
+     11.5771412,
+     48.1372195
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406495",
+   "name": null,
+   "outline": [
+    [
+     11.5746157,
+     48.1356505
+    ],
+    [
+     11.5746332,
+     48.1357708
+    ],
+    [
+     11.5748103,
+     48.1357593
+    ],
+    [
+     11.5748046,
+     48.1357204
+    ],
+    [
+     11.5747928,
+     48.135639
+    ],
+    [
+     11.5747292,
+     48.1356432
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/247649056",
+   "name": null,
+   "outline": [
+    [
+     11.5773148,
+     48.1367959
+    ],
+    [
+     11.5773848,
+     48.1367523
+    ],
+    [
+     11.5774484,
+     48.1367126
+    ],
+    [
+     11.5773841,
+     48.1366666
+    ],
+    [
+     11.5773219,
+     48.1367053
+    ],
+    [
+     11.5772724,
+     48.1367362
+    ],
+    [
+     11.5772507,
+     48.1367497
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 3,
+   "min_level": 2,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922573",
+   "name": null,
+   "outline": [
+    [
+     11.5761032,
+     48.1354556
+    ],
+    [
+     11.5762011,
+     48.1354093
+    ],
+    [
+     11.5762689,
+     48.1354735
+    ],
+    [
+     11.576171,
+     48.1355198
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80965578",
+   "name": null,
+   "outline": [
+    [
+     11.5767539,
+     48.1373191
+    ],
+    [
+     11.5765844,
+     48.1373759
+    ],
+    [
+     11.5766404,
+     48.1374502
+    ],
+    [
+     11.576717,
+     48.1375519
+    ],
+    [
+     11.5768865,
+     48.137495
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/247649055",
+   "name": null,
+   "outline": [
+    [
+     11.5769926,
+     48.1376359
+    ],
+    [
+     11.577221,
+     48.1375824
+    ],
+    [
+     11.5771759,
+     48.1375279
+    ],
+    [
+     11.5771155,
+     48.137548
+    ],
+    [
+     11.5770859,
+     48.137497
+    ],
+    [
+     11.5772457,
+     48.1374387
+    ],
+    [
+     11.5772113,
+     48.1373995
+    ],
+    [
+     11.5771873,
+     48.1374102
+    ],
+    [
+     11.5772151,
+     48.1374437
+    ],
+    [
+     11.5771651,
+     48.1374623
+    ],
+    [
+     11.5771001,
+     48.1373954
+    ],
+    [
+     11.5770356,
+     48.1374224
+    ],
+    [
+     11.576888,
+     48.1372674
+    ],
+    [
+     11.5767539,
+     48.1373191
+    ],
+    [
+     11.5768865,
+     48.137495
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "flat",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/270862268",
+   "name": null,
+   "outline": [
+    [
+     11.574634,
+     48.1372489
+    ],
+    [
+     11.5746639,
+     48.1372395
+    ],
+    [
+     11.5746566,
+     48.1372291
+    ],
+    [
+     11.574649,
+     48.1372184
+    ],
+    [
+     11.5746191,
+     48.1372278
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "flat",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922569",
+   "name": null,
+   "outline": [
+    [
+     11.575653,
+     48.1353804
+    ],
+    [
+     11.5757507,
+     48.1353345
+    ],
+    [
+     11.5758219,
+     48.135402
+    ],
+    [
+     11.5757242,
+     48.1354479
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85765727",
+   "name": "Thomass-Eck",
+   "outline": [
+    [
+     11.5749313,
+     48.1375902
+    ],
+    [
+     11.5749262,
+     48.1375805
+    ],
+    [
+     11.5747931,
+     48.1373294
+    ],
+    [
+     11.5745608,
+     48.1373864
+    ],
+    [
+     11.5746179,
+     48.1374849
+    ],
+    [
+     11.5746342,
+     48.1375131
+    ],
+    [
+     11.5745748,
+     48.1375284
+    ],
+    [
+     11.5746134,
+     48.1375951
+    ],
+    [
+     11.5746639,
+     48.137582
+    ],
+    [
+     11.5746811,
+     48.1376117
+    ],
+    [
+     11.5746932,
+     48.1376357
+    ],
+    [
+     11.5746991,
+     48.1376477
+    ],
+    [
+     11.5747476,
+     48.1376357
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922572",
+   "name": null,
+   "outline": [
+    [
+     11.5760186,
+     48.1353763
+    ],
+    [
+     11.5761158,
+     48.1353305
+    ],
+    [
+     11.5761883,
+     48.1353989
+    ],
+    [
+     11.5760911,
+     48.1354448
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85990484",
+   "name": null,
+   "outline": [
+    [
+     11.574054,
+     48.1366345
+    ],
+    [
+     11.5741704,
+     48.1365635
+    ],
+    [
+     11.5741279,
+     48.1365249
+    ],
+    [
+     11.5740491,
+     48.1365672
+    ],
+    [
+     11.5740507,
+     48.1365527
+    ],
+    [
+     11.5740307,
+     48.1365346
+    ],
+    [
+     11.5740123,
+     48.1365324
+    ],
+    [
+     11.5739971,
+     48.1365176
+    ],
+    [
+     11.5740784,
+     48.13648
+    ],
+    [
+     11.5739833,
+     48.1363937
+    ],
+    [
+     11.573785,
+     48.1364803
+    ],
+    [
+     11.5737849,
+     48.1365063
+    ],
+    [
+     11.5739022,
+     48.1365944
+    ],
+    [
+     11.5740108,
+     48.1366606
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85765746",
+   "name": "Galeria",
+   "outline": [
+    [
+     11.5736504,
+     48.136943
+    ],
+    [
+     11.5736206,
+     48.1369527
+    ],
+    [
+     11.5736762,
+     48.1370333
+    ],
+    [
+     11.5735483,
+     48.1370782
+    ],
+    [
+     11.5733871,
+     48.1371169
+    ],
+    [
+     11.5733574,
+     48.137124
+    ],
+    [
+     11.5734774,
+     48.1372844
+    ],
+    [
+     11.5735861,
+     48.1374333
+    ],
+    [
+     11.573616,
+     48.1374255
+    ],
+    [
+     11.5737449,
+     48.1373917
+    ],
+    [
+     11.5737888,
+     48.1373802
+    ],
+    [
+     11.5738054,
+     48.1374015
+    ],
+    [
+     11.5739709,
+     48.1373734
+    ],
+    [
+     11.5743336,
+     48.137269
+    ],
+    [
+     11.5744451,
+     48.1372369
+    ],
+    [
+     11.5745117,
+     48.1372172
+    ],
+    [
+     11.5743828,
+     48.1370429
+    ],
+    [
+     11.5740464,
+     48.1368401
+    ],
+    [
+     11.5736588,
+     48.1369546
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "quadruple_saltbox",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406492",
+   "name": null,
+   "outline": [
+    [
+     11.5747103,
+     48.1355399
+    ],
+    [
+     11.5747292,
+     48.1356432
+    ],
+    [
+     11.5747928,
+     48.135639
+    ],
+    [
+     11.5747731,
+     48.135544
+    ],
+    [
+     11.5747689,
+     48.135524
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30923020",
+   "name": null,
+   "outline": [
+    [
+     11.576398,
+     48.1354098
+    ],
+    [
+     11.5765227,
+     48.1353529
+    ],
+    [
+     11.576607,
+     48.1354352
+    ],
+    [
+     11.5764823,
+     48.1354921
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406544",
+   "name": null,
+   "outline": [
+    [
+     11.574241,
+     48.1356399
+    ],
+    [
+     11.5743626,
+     48.1358358
+    ],
+    [
+     11.5743994,
+     48.1358894
+    ],
+    [
+     11.5744452,
+     48.1358601
+    ],
+    [
+     11.5743463,
+     48.1355874
+    ],
+    [
+     11.5743851,
+     48.1355822
+    ],
+    [
+     11.5745409,
+     48.135562
+    ],
+    [
+     11.5744911,
+     48.1354141
+    ],
+    [
+     11.5743302,
+     48.1354348
+    ],
+    [
+     11.5741974,
+     48.1354562
+    ],
+    [
+     11.5742431,
+     48.1355401
+    ],
+    [
+     11.5741928,
+     48.135552
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406582",
+   "name": null,
+   "outline": [
+    [
+     11.5743343,
+     48.1359797
+    ],
+    [
+     11.5741112,
+     48.1359026
+    ],
+    [
+     11.5740656,
+     48.1358414
+    ],
+    [
+     11.5741111,
+     48.1357883
+    ],
+    [
+     11.5741454,
+     48.1357808
+    ],
+    [
+     11.5742827,
+     48.1358278
+    ],
+    [
+     11.574332,
+     48.1358451
+    ],
+    [
+     11.5743626,
+     48.1358358
+    ],
+    [
+     11.5743994,
+     48.1358894
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "double_saltbox",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406515",
+   "name": null,
+   "outline": [
+    [
+     11.574605,
+     48.1355547
+    ],
+    [
+     11.5746157,
+     48.1356505
+    ],
+    [
+     11.5747292,
+     48.1356432
+    ],
+    [
+     11.5747103,
+     48.1355399
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80510221",
+   "name": null,
+   "outline": [
+    [
+     11.5770617,
+     48.1357517
+    ],
+    [
+     11.5772581,
+     48.135942
+    ],
+    [
+     11.5774702,
+     48.1358439
+    ],
+    [
+     11.5773931,
+     48.1357693
+    ],
+    [
+     11.5773049,
+     48.1358101
+    ],
+    [
+     11.5771856,
+     48.1356944
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 3,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/52152358",
+   "name": null,
+   "outline": [
+    [
+     11.5769522,
+     48.1356451
+    ],
+    [
+     11.5770617,
+     48.1357517
+    ],
+    [
+     11.5771856,
+     48.1356944
+    ],
+    [
+     11.5770758,
+     48.135588
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922574",
+   "name": null,
+   "outline": [
+    [
+     11.5759332,
+     48.1352973
+    ],
+    [
+     11.5760321,
+     48.1352498
+    ],
+    [
+     11.5761021,
+     48.1353148
+    ],
+    [
+     11.5760033,
+     48.1353623
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922591",
+   "name": null,
+   "outline": [
+    [
+     11.5756243,
+     48.1353566
+    ],
+    [
+     11.5760029,
+     48.1352361
+    ],
+    [
+     11.575943,
+     48.1351524
+    ],
+    [
+     11.5755644,
+     48.1352728
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "pyramidal",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80510209",
+   "name": null,
+   "outline": [
+    [
+     11.5770758,
+     48.135588
+    ],
+    [
+     11.5771013,
+     48.1355762
+    ],
+    [
+     11.5769847,
+     48.135464
+    ],
+    [
+     11.5769526,
+     48.1354789
+    ],
+    [
+     11.5768595,
+     48.1353892
+    ],
+    [
+     11.5767426,
+     48.1354433
+    ],
+    [
+     11.5769522,
+     48.1356451
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "hipped",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406518",
+   "name": null,
+   "outline": [
+    [
+     11.5745409,
+     48.135562
+    ],
+    [
+     11.5745768,
+     48.1355578
+    ],
+    [
+     11.574605,
+     48.1355547
+    ],
+    [
+     11.5747103,
+     48.1355399
+    ],
+    [
+     11.5746885,
+     48.1353888
+    ],
+    [
+     11.5745518,
+     48.1354063
+    ],
+    [
+     11.5744911,
+     48.1354141
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85765757",
+   "name": null,
+   "outline": [
+    [
+     11.5746179,
+     48.1374849
+    ],
+    [
+     11.5745209,
+     48.1375099
+    ],
+    [
+     11.5744638,
+     48.1374114
+    ],
+    [
+     11.5745608,
+     48.1373864
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80965683",
+   "name": null,
+   "outline": [
+    [
+     11.5768865,
+     48.137495
+    ],
+    [
+     11.576717,
+     48.1375519
+    ],
+    [
+     11.576758,
+     48.1376062
+    ],
+    [
+     11.5768232,
+     48.1376927
+    ],
+    [
+     11.5769926,
+     48.1376359
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/233918194",
+   "name": null,
+   "outline": [
+    [
+     11.5735879,
+     48.13685
+    ],
+    [
+     11.5735596,
+     48.1368735
+    ],
+    [
+     11.5736042,
+     48.1369289
+    ],
+    [
+     11.5736206,
+     48.1369527
+    ],
+    [
+     11.5736504,
+     48.136943
+    ],
+    [
+     11.5736588,
+     48.1369546
+    ],
+    [
+     11.5740464,
+     48.1368401
+    ],
+    [
+     11.573866,
+     48.13673
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 5,
+   "min_level": null,
+   "roof": {
+    "shape": "gambrel",
+    "height": null,
+    "levels": 2,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/1016158683",
+   "name": null,
+   "outline": [
+    [
+     11.5746991,
+     48.1376477
+    ],
+    [
+     11.5746452,
+     48.137661
+    ],
+    [
+     11.5747013,
+     48.137774
+    ],
+    [
+     11.5749668,
+     48.137713
+    ],
+    [
+     11.5749395,
+     48.1376056
+    ],
+    [
+     11.5749313,
+     48.1375902
+    ],
+    [
+     11.5747476,
+     48.1376357
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80510207",
+   "name": null,
+   "outline": [
+    [
+     11.5772041,
+     48.1356405
+    ],
+    [
+     11.5772763,
+     48.1357177
+    ],
+    [
+     11.5773762,
+     48.1356758
+    ],
+    [
+     11.5773903,
+     48.1356699
+    ],
+    [
+     11.5773771,
+     48.1356558
+    ],
+    [
+     11.5773181,
+     48.1355928
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/1016158682",
+   "name": null,
+   "outline": [
+    [
+     11.5744858,
+     48.1376621
+    ],
+    [
+     11.5746811,
+     48.1376117
+    ],
+    [
+     11.5746639,
+     48.137582
+    ],
+    [
+     11.5746134,
+     48.1375951
+    ],
+    [
+     11.5745748,
+     48.1375284
+    ],
+    [
+     11.5746342,
+     48.1375131
+    ],
+    [
+     11.5746179,
+     48.1374849
+    ],
+    [
+     11.5745209,
+     48.1375099
+    ],
+    [
+     11.5745505,
+     48.1375611
+    ],
+    [
+     11.5744816,
+     48.1375789
+    ],
+    [
+     11.5744592,
+     48.1375403
+    ],
+    [
+     11.574421,
+     48.1375502
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80510213",
+   "name": null,
+   "outline": [
+    [
+     11.5772442,
+     48.1355136
+    ],
+    [
+     11.5771302,
+     48.1355614
+    ],
+    [
+     11.5772041,
+     48.1356405
+    ],
+    [
+     11.5773181,
+     48.1355928
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/240014259",
+   "name": null,
+   "outline": [
+    [
+     11.576524,
+     48.1353227
+    ],
+    [
+     11.5765783,
+     48.135299
+    ],
+    [
+     11.5765427,
+     48.1352627
+    ],
+    [
+     11.5764884,
+     48.1352864
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85765756",
+   "name": null,
+   "outline": [
+    [
+     11.5743566,
+     48.1374391
+    ],
+    [
+     11.574421,
+     48.1375502
+    ],
+    [
+     11.5744592,
+     48.1375403
+    ],
+    [
+     11.5744816,
+     48.1375789
+    ],
+    [
+     11.5745505,
+     48.1375611
+    ],
+    [
+     11.5745209,
+     48.1375099
+    ],
+    [
+     11.5744638,
+     48.1374114
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/52100327",
+   "name": null,
+   "outline": [
+    [
+     11.5771085,
+     48.1353503
+    ],
+    [
+     11.5770499,
+     48.1353332
+    ],
+    [
+     11.5769555,
+     48.1353557
+    ],
+    [
+     11.5771302,
+     48.1355614
+    ],
+    [
+     11.5772442,
+     48.1355136
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/80965510",
+   "name": null,
+   "outline": [
+    [
+     11.5772113,
+     48.1373995
+    ],
+    [
+     11.577291,
+     48.1373648
+    ],
+    [
+     11.5773335,
+     48.1374079
+    ],
+    [
+     11.5774329,
+     48.1375087
+    ],
+    [
+     11.577221,
+     48.1375824
+    ],
+    [
+     11.5771759,
+     48.1375279
+    ],
+    [
+     11.5771155,
+     48.137548
+    ],
+    [
+     11.5770859,
+     48.137497
+    ],
+    [
+     11.5772457,
+     48.1374387
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 4,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/30922691",
+   "name": null,
+   "outline": [
+    [
+     11.5765971,
+     48.1350897
+    ],
+    [
+     11.5766168,
+     48.1350539
+    ],
+    [
+     11.5766572,
+     48.135033
+    ],
+    [
+     11.5767018,
+     48.13503
+    ],
+    [
+     11.5767533,
+     48.135046
+    ],
+    [
+     11.5767798,
+     48.1350751
+    ],
+    [
+     11.5768092,
+     48.1352798
+    ],
+    [
+     11.5767999,
+     48.1353093
+    ],
+    [
+     11.5767532,
+     48.1353355
+    ],
+    [
+     11.5766928,
+     48.1353382
+    ],
+    [
+     11.5766461,
+     48.135318
+    ],
+    [
+     11.5766301,
+     48.1352942
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 1,
+   "min_level": null,
+   "roof": {
+    "shape": "quadruple_saltbox",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85765761",
+   "name": null,
+   "outline": [
+    [
+     11.5750013,
+     48.137858
+    ],
+    [
+     11.5749713,
+     48.1377324
+    ],
+    [
+     11.5749668,
+     48.137713
+    ],
+    [
+     11.5747013,
+     48.137774
+    ],
+    [
+     11.5746783,
+     48.1377801
+    ],
+    [
+     11.5746899,
+     48.1378014
+    ],
+    [
+     11.5747134,
+     48.1378447
+    ],
+    [
+     11.5746361,
+     48.137863
+    ],
+    [
+     11.5746122,
+     48.1378686
+    ],
+    [
+     11.5746424,
+     48.1379231
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/400525847",
+   "name": "Löwenturm",
+   "outline": [
+    [
+     11.5739582,
+     48.1358789
+    ],
+    [
+     11.5739702,
+     48.1358753
+    ],
+    [
+     11.5739799,
+     48.1358723
+    ],
+    [
+     11.5739896,
+     48.1358693
+    ],
+    [
+     11.5739994,
+     48.1358663
+    ],
+    [
+     11.5740091,
+     48.1358633
+    ],
+    [
+     11.5740188,
+     48.1358603
+    ],
+    [
+     11.5740307,
+     48.1358567
+    ],
+    [
+     11.5740251,
+     48.1358486
+    ],
+    [
+     11.5740216,
+     48.1358435
+    ],
+    [
+     11.574018,
+     48.1358384
+    ],
+    [
+     11.5740145,
+     48.1358332
+    ],
+    [
+     11.5740109,
+     48.1358281
+    ],
+    [
+     11.5740074,
+     48.135823
+    ],
+    [
+     11.5740021,
+     48.1358153
+    ],
+    [
+     11.5739902,
+     48.1358189
+    ],
+    [
+     11.5739804,
+     48.135822
+    ],
+    [
+     11.5739706,
+     48.135825
+    ],
+    [
+     11.5739608,
+     48.135828
+    ],
+    [
+     11.573951,
+     48.135831
+    ],
+    [
+     11.5739412,
+     48.135834
+    ],
+    [
+     11.5739297,
+     48.1358375
+    ],
+    [
+     11.573935,
+     48.1358453
+    ],
+    [
+     11.5739385,
+     48.1358504
+    ],
+    [
+     11.5739421,
+     48.1358555
+    ],
+    [
+     11.5739456,
+     48.1358607
+    ],
+    [
+     11.5739492,
+     48.1358658
+    ],
+    [
+     11.5739527,
+     48.1358709
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": null,
+   "min_level": null,
+   "roof": {
+    "shape": null,
+    "height": null,
+    "levels": null,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/85765736",
+   "name": null,
+   "outline": [
+    [
+     11.5742406,
+     48.137469
+    ],
+    [
+     11.5743346,
+     48.1376313
+    ],
+    [
+     11.5743708,
+     48.1376918
+    ],
+    [
+     11.5744858,
+     48.1376621
+    ],
+    [
+     11.574421,
+     48.1375502
+    ],
+    [
+     11.5743566,
+     48.1374391
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  },
+  {
+   "id": "way/87406542",
+   "name": null,
+   "outline": [
+    [
+     11.5736712,
+     48.1357244
+    ],
+    [
+     11.5738922,
+     48.1358249
+    ],
+    [
+     11.5739728,
+     48.1357645
+    ],
+    [
+     11.5740288,
+     48.1357263
+    ],
+    [
+     11.574122,
+     48.1356815
+    ],
+    [
+     11.574241,
+     48.1356399
+    ],
+    [
+     11.5741928,
+     48.135552
+    ],
+    [
+     11.5742431,
+     48.1355401
+    ],
+    [
+     11.5741974,
+     48.1354562
+    ],
+    [
+     11.5740353,
+     48.1354988
+    ],
+    [
+     11.5739229,
+     48.1355478
+    ],
+    [
+     11.5737711,
+     48.1356398
+    ]
+   ],
+   "holes": [],
+   "height": null,
+   "min_height": null,
+   "levels": 6,
+   "min_level": null,
+   "roof": {
+    "shape": "gabled",
+    "height": null,
+    "levels": 1,
+    "angle": null,
+    "direction": null,
+    "orientation": null
+   },
+   "parts_complete": true,
+   "attribution": "© OpenStreetMap contributors",
+   "parts": []
+  }
+ ]
+}

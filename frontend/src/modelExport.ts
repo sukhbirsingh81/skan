@@ -14,7 +14,8 @@ export const EXPORT_VERSION = 1;
 const round = (value: number, digits = 3) => Number(value.toFixed(digits));
 const roundVec = (v: Vec3, digits = 3) => v.map((x) => round(x, digits)) as Vec3;
 
-function frame(model: BuildingModel) {
+/** The model's local frame, as the exports describe it. */
+export function frame(model: BuildingModel) {
   return {
     type: 'ENU',
     units: 'm',
@@ -98,6 +99,40 @@ const toGltf = ([e, n, u]: Vec3): Vec3 => [e, u, -n];
  * kind, area and normal. The frame is in the scene's `extras`.
  */
 export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Array {
+  const name = model.name ?? model.id;
+  return glb({
+    copyright: model.attribution,
+    scene: {
+      name,
+      extras: {
+        format: EXPORT_FORMAT,
+        frame: { ...frame(model), axes: GLTF_AXES },
+        building: model.id,
+        parts: drawnParts(model).map((part) => part.id),
+      },
+    },
+    meshes: [{ name, surfaces }],
+  });
+}
+
+export const GLTF_AXES = 'glTF y-up: x east, y up, z south';
+
+/** One mesh of a GLB: a primitive per surface, with optional extras for the node. */
+export interface GlbMesh {
+  name: string;
+  surfaces: Surface[];
+  extras?: object;
+}
+
+/**
+ * A binary glTF with one node and one mesh per entry of `meshes`. Each surface
+ * is a primitive whose `extras` hold its id, parts, kind, area and normal.
+ */
+export function glb(options: {
+  copyright: string;
+  scene: { name: string; extras: object };
+  meshes: GlbMesh[];
+}): Uint8Array {
   const chunks: Uint8Array[] = [];
   let offset = 0;
   const bufferViews: object[] = [];
@@ -108,14 +143,14 @@ export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Arr
     offset += bytes.byteLength;
     return bufferViews.length - 1;
   };
-  const primitives: object[] = [];
-  for (const surface of surfaces) {
-    const positions = new Float32Array(surface.vertices.flatMap((v) => toGltf(v)));
+  const primitive = (surface: Surface) => {
+    const points = surface.vertices.map((v) => toGltf(v));
+    const positions = new Float32Array(points.flat());
     const normal = toGltf(surface.normal);
     const normals = new Float32Array(surface.vertices.flatMap(() => normal));
     const indices = new Uint32Array(surface.triangles.flat());
-    const min = [0, 1, 2].map((i) => Math.min(...surface.vertices.map((v) => toGltf(v)[i])));
-    const max = [0, 1, 2].map((i) => Math.max(...surface.vertices.map((v) => toGltf(v)[i])));
+    const min = [0, 1, 2].map((i) => Math.min(...points.map((p) => p[i])));
+    const max = [0, 1, 2].map((i) => Math.max(...points.map((p) => p[i])));
     accessors.push({
       bufferView: view(new Uint8Array(positions.buffer), 34962),
       componentType: 5126,
@@ -137,7 +172,7 @@ export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Arr
       type: 'SCALAR',
     });
     const a = accessors.length - 3;
-    primitives.push({
+    return {
       attributes: { POSITION: a, NORMAL: a + 1 },
       indices: a + 2,
       material: KINDS.indexOf(surface.kind),
@@ -148,30 +183,26 @@ export function surfacesGlb(model: BuildingModel, surfaces: Surface[]): Uint8Arr
         area: round(surface.area, 2),
         normal: roundVec(surface.normal, 5),
       },
-    });
-  }
-  const name = model.name ?? model.id;
+    };
+  };
+  const meshes = options.meshes.map((mesh) => ({
+    name: mesh.name,
+    primitives: mesh.surfaces.map(primitive),
+  }));
   const json = {
     asset: {
       version: '2.0',
       generator: 'drone-traj building reconstruction',
-      copyright: model.attribution,
+      copyright: options.copyright,
     },
     scene: 0,
-    scenes: [
-      {
-        name,
-        nodes: [0],
-        extras: {
-          format: EXPORT_FORMAT,
-          frame: { ...frame(model), axes: 'glTF y-up: x east, y up, z south' },
-          building: model.id,
-          parts: drawnParts(model).map((part) => part.id),
-        },
-      },
-    ],
-    nodes: [{ name, mesh: 0 }],
-    meshes: [{ name, primitives }],
+    scenes: [{ ...options.scene, nodes: meshes.map((_, i) => i) }],
+    nodes: options.meshes.map((mesh, i) => ({
+      name: mesh.name,
+      mesh: i,
+      ...(mesh.extras ? { extras: mesh.extras } : {}),
+    })),
+    meshes,
     materials: KINDS.map((kind) => ({
       name: kind,
       pbrMetallicRoughness: {

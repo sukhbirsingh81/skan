@@ -33,7 +33,7 @@ The app allocates 70% of the selected vehicle speed cap and 40% of its accelerat
 
 The operator interface uses Svelte, TypeScript and a small esbuild pipeline. Two Python FastAPI services serve the application. The planner backend wraps the Rust core, which PyO3 compiles into the `drone_traj_core` extension of the separate `drone-traj-core` workspace package. The BFF serves static files and map settings and forwards API calls to the planner. Request and response bodies pass between Python and Rust as JSON bytes. Rust releases the GIL while computing, so Python handles only transport. Both services bind to loopback, accept only loopback Host headers, bound bodies to 64 KiB and report errors as `{"error": ...}`. Google Photorealistic 3D Tiles provide the visual map through Cesium; credentials are supplied at runtime, outside the build and Git. The operator shapes the structure from blocks (made from a building model rebuilt from OpenStreetMap parts, heights and roofs, or drawn with simple 2.5D tools), chooses the surfaces and inspection settings, places takeoff and landing, then plans and plays back the inspection. Research parameter selection remains in the CLI/API. 
 
-The methods and guarantee assumptions are collected in [Methods](docs/METHODS.md).
+The input of the next planner, which works from the reconstructed building and its surroundings, its St. Peter test fixture and the chosen algorithm are in [Planning around a reconstructed building](docs/PLANNER.md). The methods and guarantee assumptions are collected in [Methods](docs/METHODS.md).
 
 
 ## Geographic operator missions
