@@ -319,9 +319,21 @@ test('only a rendered Google surface accepts endpoint selections', async () => {
     calls.click({ position: { ...pixel, hit } });
   }
   assert.equal(calls.misses, 2);
+  // Closing an outline on its first marker: the marker's own point is picked.
+  sdk.SceneTransforms = {
+    worldToWindowCoordinates: (scene, at) => new Vector(at.longitude * 10, at.latitude * 10, 0),
+  };
+  map.setMarkers([{ id: 'corner-0', kind: 'corner', point: initial, label: '1' }]);
+  calls.click({ position: new Vector(initial.longitude * 10 + 5, initial.latitude * 10 - 5, 0) });
+  assert.deepEqual(calls.selected.at(-1), initial);
+  map.setMarkers([]);
+  // A marker on the surface is otherwise looked through.
+  const marker = { id: { point: {} }, primitive: {} };
+  calls.click({ position: { ...pixel, hit: marker, below: [marker, { primitive: tile }] } });
+  assert.equal(calls.selected.length, 3);
   map.destroy();
   click();
-  assert.equal(calls.selected.length, 1);
+  assert.equal(calls.selected.length, 3);
   assert.equal(calls.handlerDestroyed, true);
 });
 
