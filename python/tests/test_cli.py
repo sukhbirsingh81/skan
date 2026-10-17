@@ -1,8 +1,8 @@
-"""The drone-traj command line."""
+"""The skan command line."""
 
 import pytest
 
-from drone_traj import cli
+from skan import cli
 
 
 def config(server):
@@ -10,7 +10,7 @@ def config(server):
 
 
 def test_serve_runs_both_services_on_adjacent_loopback_ports(monkeypatch):
-    monkeypatch.setenv("DRONE_ALLOW_FREE_SPACE", "1")
+    monkeypatch.setenv("SKAN_ALLOW_FREE_SPACE", "1")
     planner, frontend = cli.servers(cli.parser().parse_args(["serve", "--port", "9000"]))
     assert config(planner) == ("127.0.0.1", 9001)
     assert config(frontend) == ("127.0.0.1", 9000)

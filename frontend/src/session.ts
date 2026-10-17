@@ -11,7 +11,7 @@ export interface Session {
 /** The prototype's single account. */
 export const DEMO = { username: 'demo', password: 'demo' } as const;
 
-const KEY = 'drone-traj.session';
+const KEY = 'skan.session';
 
 export function loadSession(storage: Pick<Storage, 'getItem'> = sessionStorage): Session | null {
   try {

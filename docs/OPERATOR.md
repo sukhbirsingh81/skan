@@ -60,23 +60,23 @@ Configure credentials on the service processes before launching them. They are r
 
 The preferred integration uses a Cesium ion token with Google Photorealistic 3D Tiles enabled. Check that the account is eligible for that content. A direct Google key with Map Tiles API enabled is also supported. [Cesium setup](https://cesium.com/learn/cesiumjs-learn/cesiumjs-photorealistic-3d-tiles/) · [Google setup](https://developers.google.com/maps/documentation/tile/get-api-key)
 
-For local development, copy `.env.example` to `.env` in the repository root and set `DRONE_CESIUM_ION_TOKEN` there. The services load it automatically from their working directory, or from the path in `DRONE_ENV_FILE`; `.env` is ignored by Git. Use file permissions such as `chmod 600 .env`. Existing process environment variables take precedence, including explicitly empty values. Restart the services after editing the file. Values are literal, with optional matching quotes; shell commands and variable interpolation are never evaluated. Invalid assignments are reported by line number without printing their contents.
+For local development, copy `.env.example` to `.env` in the repository root and set `SKAN_CESIUM_ION_TOKEN` there. The services load it automatically from their working directory, or from the path in `SKAN_ENV_FILE`; `.env` is ignored by Git. Use file permissions such as `chmod 600 .env`. Existing process environment variables take precedence, including explicitly empty values. Restart the services after editing the file. Values are literal, with optional matching quotes; shell commands and variable interpolation are never evaluated. Invalid assignments are reported by line number without printing their contents.
 
-The example enables the explicitly labeled free-space demonstration. Configure `DRONE_SITE_MODEL` for independent building-aware planning.
+The example enables the explicitly labeled free-space demonstration. Configure `SKAN_SITE_MODEL` for independent building-aware planning.
 
 Alternatively, for a development session in Bash, read the token without echoing it:
 
 ```sh
-read -r -s -p 'Cesium ion token: ' DRONE_CESIUM_ION_TOKEN
+read -r -s -p 'Cesium ion token: ' SKAN_CESIUM_ION_TOKEN
 printf '\n'
-export DRONE_CESIUM_ION_TOKEN
+export SKAN_CESIUM_ION_TOKEN
 ```
 
-For direct Google access, configure `DRONE_GOOGLE_MAPS_API_KEY` instead. If both variables are present, the ion token takes precedence and only the selected credential is delivered to the browser. No changes to the frontend build are needed when switching runtime credentials; restart the service and reload the page.
+For direct Google access, configure `SKAN_GOOGLE_MAPS_API_KEY` instead. If both variables are present, the ion token takes precedence and only the selected credential is delivered to the browser. No changes to the frontend build are needed when switching runtime credentials; restart the service and reload the page.
 
 Google restricts direct Photorealistic 3D Tiles access for covered new or materially modified projects with EEA billing addresses. Changing the city displayed does not change project eligibility. Confirm Google or Cesium account eligibility before relying on either service. [Google EEA availability](https://developers.google.com/maps/comms/eea/map-tiles)
 
-The initial camera opens on St. Peter in central Munich, aimed at the middle of the church from 260 m away, looking north-north-east and down at 30°. The administrator can set `DRONE_MAP_LONGITUDE`, `DRONE_MAP_LATITUDE` and `DRONE_MAP_HEIGHT` (WGS84 degrees and ellipsoid metres) for another initial site. Operators search for places with Google's geocoder, as the photorealistic tiles require, or navigate directly in the 3D map; no API configuration is exposed to them.
+The initial camera opens on St. Peter in central Munich, aimed at the middle of the church from 260 m away, looking north-north-east and down at 30°. The administrator can set `SKAN_MAP_LONGITUDE`, `SKAN_MAP_LATITUDE` and `SKAN_MAP_HEIGHT` (WGS84 degrees and ellipsoid metres) for another initial site. Operators search for places with Google's geocoder, as the photorealistic tiles require, or navigate directly in the 3D map; no API configuration is exposed to them.
 
 ## Administrator: planning geometry
 
@@ -84,19 +84,19 @@ Google tiles provide the visual map. The app does not extract their meshes into 
 
 ### Building outlines from OpenStreetMap
 
-When an operator taps a building in the Shape step, the BFF looks up OpenStreetMap buildings within 25 m of the tapped point and takes the outline that contains it, or the nearest one. It then fetches the `building:part` outlines in the building's bounding box (a second request, unless the OSM API's first answer already covers the building) and keeps the parts that lie within the outline, with their height and roof tags. If that second request fails, the building comes back with its outline only and the answer is not cached, so tapping again retries. The browser rebuilds the building from the answer. Only the tapped coordinates are sent, with a generic `drone-traj building outline lookup` user agent; no credentials, names or other data leave the machine. The BFF sends one request at a time, caches up to 256 answers in memory and needs outbound HTTPS to the source.
+When an operator taps a building in the Shape step, the BFF looks up OpenStreetMap buildings within 25 m of the tapped point and takes the outline that contains it, or the nearest one. It then fetches the `building:part` outlines in the building's bounding box (a second request, unless the OSM API's first answer already covers the building) and keeps the parts that lie within the outline, with their height and roof tags. If that second request fails, the building comes back with its outline only and the answer is not cached, so tapping again retries. The browser rebuilds the building from the answer. Only the tapped coordinates are sent, with a generic `SKAN building outline lookup` user agent; no credentials, names or other data leave the machine. The BFF sends one request at a time, caches up to 256 answers in memory and needs outbound HTTPS to the source.
 
-Choose the source with `DRONE_BUILDING_LOOKUP`:
+Choose the source with `SKAN_BUILDING_LOOKUP`:
 
 | Value | Source | Use |
 | --- | --- | --- |
-| `overpass` (default) | An [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) server at `DRONE_OVERPASS_URL`, by default the public `https://overpass-api.de/api/interpreter` | The service meant for reading OpenStreetMap data. The public servers need no key but are often at capacity and can take tens of seconds or refuse requests. For dependable answers run your own Overpass server (for example the `wiktorn/overpass-api` container loaded with a regional extract) or use a commercial provider, and point `DRONE_OVERPASS_URL` at it. |
-| `osm-api` | The `map` call of the main OpenStreetMap API at `DRONE_OSM_API_URL`, by default `https://api.openstreetmap.org/api/0.6`, for a 50 m box | Answers in well under a second, but the API is meant mainly for editing. Use it only for occasional, light use such as demonstrations, within the [API usage policy](https://operations.osmfoundation.org/policies/api/). |
+| `overpass` (default) | An [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) server at `SKAN_OVERPASS_URL`, by default the public `https://overpass-api.de/api/interpreter` | The service meant for reading OpenStreetMap data. The public servers need no key but are often at capacity and can take tens of seconds or refuse requests. For dependable answers run your own Overpass server (for example the `wiktorn/overpass-api` container loaded with a regional extract) or use a commercial provider, and point `SKAN_OVERPASS_URL` at it. |
+| `osm-api` | The `map` call of the main OpenStreetMap API at `SKAN_OSM_API_URL`, by default `https://api.openstreetmap.org/api/0.6`, for a 50 m box | Answers in well under a second, but the API is meant mainly for editing. Use it only for occasional, light use such as demonstrations, within the [API usage policy](https://operations.osmfoundation.org/policies/api/). |
 | `off` | None | Operators draw shapes by hand. |
 
 OpenStreetMap data is © OpenStreetMap contributors under the Open Database License. The interface shows that attribution whenever a looked-up outline is on the map.
 
-For building-aware planning, set `DRONE_SITE_MODEL` to an independent JSON file. Its schema is:
+For building-aware planning, set `SKAN_SITE_MODEL` to an independent JSON file. Its schema is:
 
 ```json
 {
@@ -111,13 +111,13 @@ For building-aware planning, set `DRONE_SITE_MODEL` to an independent JSON file.
 This is a schema illustration, not a surveyed real-world map. Replace it with permitted, independently sourced data for the actual site. The origin is WGS84 longitude/latitude and ellipsoid height; bounds and building boxes are local east/north/up metres. The model must be correctly georeferenced, including its vertical datum. Each building is a closed box. Bounds may span at most 500 m on each axis and the file may contain at most 64 buildings.
 
 ```sh
-export DRONE_SITE_MODEL=/absolute/path/to/site.json
+export SKAN_SITE_MODEL=/absolute/path/to/site.json
 ```
 
 For a free-space interface demonstration without independent building data, an administrator must explicitly enable:
 
 ```sh
-export DRONE_ALLOW_FREE_SPACE=1
+export SKAN_ALLOW_FREE_SPACE=1
 ```
 
 The operator sees **Free-space demonstration. Buildings are not checked.** A site model takes precedence over this flag, and an invalid site file does not silently fall back. With neither setting the planner stays unavailable. Visible photorealistic buildings alone do not enable collision avoidance.
@@ -133,18 +133,18 @@ From the repository root, install dependencies once, then start:
 ./just.sh run --port 8080
 ```
 
-`./just.sh run` rebuilds the UI when its sources have changed and then runs `uv run drone-traj serve` with the given options.
+`./just.sh run` rebuilds the UI when its sources have changed and then runs `uv run skan serve` with the given options.
 
 This runs the planner service on `127.0.0.1:8081` and the BFF on `127.0.0.1:8080` in one process; Ctrl+C stops both. To run them separately, for example under a process manager, start one service per process:
 
 ```sh
-uv run drone-traj serve --only planner --planner-port 8081
-uv run drone-traj serve --only bff --port 8080 --planner-url http://127.0.0.1:8081
+uv run skan serve --only planner --planner-port 8081
+uv run skan serve --only bff --port 8080 --planner-url http://127.0.0.1:8081
 ```
 
 The Cesium renderer (1.147.0) ships inside the package and the BFF serves it from `/cesium/1.147.0/`, so no CDN is contacted and browser blockers or proxies that stop CDNs do not stop the map. The browser still needs to reach Cesium ion and Google's map tiles.
 
-The planner reads `DRONE_SITE_MODEL` and `DRONE_ALLOW_FREE_SPACE`. The BFF reads the map settings, `DRONE_BUILDING_LOOKUP`, `DRONE_OVERPASS_URL`, `DRONE_OSM_API_URL`, `DRONE_PLANNER_URL` when it is not given `--planner-url` (default `http://127.0.0.1:8081`) and `DRONE_STATIC_DIR` (default: the UI bundled in the `drone_traj` package). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
+The planner reads `SKAN_SITE_MODEL` and `SKAN_ALLOW_FREE_SPACE`. The BFF reads the map settings, `SKAN_BUILDING_LOOKUP`, `SKAN_OVERPASS_URL`, `SKAN_OSM_API_URL`, `SKAN_PLANNER_URL` when it is not given `--planner-url` (default `http://127.0.0.1:8081`) and `SKAN_STATIC_DIR` (default: the UI bundled in the `skan` package). If the planner cannot be reached, the BFF answers 502, or 504 after a 30-second timeout.
 
 Open **http://127.0.0.1:8080** in a WebGL-capable browser. Google imagery needs internet access and eligible credentials. A failed provider load is shown as a map error; there is no substitute fake city or ellipsoid workflow. The loading deadline is 30 seconds, and unsupported depth picking produces a browser error rather than silently accepting sky clicks. Reload after correcting access settings.
 

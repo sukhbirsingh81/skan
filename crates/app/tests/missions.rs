@@ -1,10 +1,10 @@
 //! Geographic 4D planning through the public mission service.
 
 use common::Velocity;
-use drone_app::mission::{
+use planner::advanced::{Bounds, Building, World};
+use skan_app::mission::{
     Coverage, GeoPoint, MissionError, MissionPlanRequest, MissionService, SiteModel,
 };
-use planner::advanced::{Bounds, Building, World};
 
 const ORIGIN: GeoPoint = GeoPoint {
     longitude: 11.0,

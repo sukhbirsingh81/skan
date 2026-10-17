@@ -4,13 +4,13 @@ The current inspection planner ([Inspection planning](INSPECTION.md)) flies arou
 
 ## Input
 
-The planner reads one input document, `drone-traj.inspection-input` version 1, with two files beside it. All three use the target's local frame: metres east (x), north (y) and up (z) from the ground point the operator marked. `frame.origin` gives that point's WGS84 latitude, longitude and ellipsoid height, so results can go back on the map. The frame is a local tangent plane and is accurate to centimetres within a few hundred metres.
+The planner reads one input document, `skan.inspection-input` version 1, with two files beside it. All three use the target's local frame: metres east (x), north (y) and up (z) from the ground point the operator marked. `frame.origin` gives that point's WGS84 latitude, longitude and ellipsoid height, so results can go back on the map. The frame is a local tangent plane and is accurate to centimetres within a few hundred metres.
 
 | Field | Meaning |
 | --- | --- |
-| `target.file` | The building's outer shell, in the format the model panel exports (`drone-traj.building-surfaces`): parts, and surfaces with id, kind (wall, roof, floor), triangles, outward normal and area |
+| `target.file` | The building's outer shell, in the format the model panel exports (`skan.building-surfaces`): parts, and surfaces with id, kind (wall, roof, floor), triangles, outward normal and area |
 | `target.scan` | Ids of the surfaces to inspect. The other surfaces are still obstacles and still hide what is behind them. |
-| `surroundings.file` | `drone-traj.surroundings`: every building within `radius` metres, rebuilt in the same way as closed shells, plus the ground plane `z = 0`. A part with no mapped height or levels is given `assumed_height` (25 m) and its building is marked `height_assumed`. |
+| `surroundings.file` | `skan.surroundings`: every building within `radius` metres, rebuilt in the same way as closed shells, plus the ground plane `z = 0`. A part with no mapped height or levels is given `assumed_height` (25 m) and its building is marked `height_assumed`. |
 | `takeoff`, `landing` | Points on the ground, in metres |
 | `airspace` | `min` and `max` corners of the box the flight must stay in |
 | `drone` | A sphere of `radius`, kept a further `clearance` from every surface, with `max_speed`, `max_acceleration`, `max_yaw_rate`, `endurance` and a `camera`: its datasheet values (sensor size, focal length, image size, shortest exposure, closest focus, gimbal `pitch_range` and `max_pitch_rate`, and whether it can `pan`) and what follows from them (fields of view, `aspect`, and `gsd_at_1m`, millimetres per pixel one metre away) |
@@ -74,7 +74,7 @@ The ground is 562.2 m above the ellipsoid. That is the photorealistic map's stre
 To rebuild it, or build another fixture:
 
 ```sh
-uv run python -m drone_traj.surroundings --latitude 48.13650 --longitude 11.57580 \
+uv run python -m skan.surroundings --latitude 48.13650 --longitude 11.57580 \
   --radius 150 --out fixtures/st-peter/source.json      # add --elements <saved answer> to work offline
 node frontend/fixture.mjs fixtures/st-peter --ground 562.2 --name "St. Peter, Munich"
 ```

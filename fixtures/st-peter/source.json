@@ -1,5 +1,5 @@
 {
- "format": "drone-traj.osm-buildings",
+ "format": "skan.osm-buildings",
  "version": 1,
  "point": {
   "latitude": 48.1365,

@@ -1,12 +1,12 @@
 //! Geographic inspection missions through the public mission service.
 
-use drone_app::{
+use planner::inspection::Face;
+use skan_app::{
     inspection::{
         BlockInput, InspectionRequest, InspectionSettings, InspectionTarget, StructureInput,
     },
     mission::{Coverage, GeoPoint, MissionError, MissionService, SiteModel},
 };
-use planner::inspection::Face;
 
 const BASE: GeoPoint = GeoPoint {
     longitude: 11.0,

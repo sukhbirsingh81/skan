@@ -1,6 +1,6 @@
 """4D drone route planning with a Rust numerical core.
 
-The compiled `drone_traj_core` extension (the `drone-traj-core` package) holds
+The compiled `skan_core` extension (the `skan-core` package) holds
 all planning computation.
 Python code exchanges UTF-8 JSON bytes with it and adds only service plumbing.
 """
@@ -8,7 +8,7 @@ Python code exchanges UTF-8 JSON bytes with it and adds only service plumbing.
 import json
 from typing import Any
 
-from drone_traj_core import (
+from skan_core import (
     SCHEMA_VERSION,
     InvalidRequest,
     MalformedRequest,

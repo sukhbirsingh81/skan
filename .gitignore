@@ -1,6 +1,6 @@
 /target/
 /frontend/node_modules/
-/python/drone_traj/static/
+/python/skan/static/
 /frontend/.svelte-kit/
 /artifacts/
 .env

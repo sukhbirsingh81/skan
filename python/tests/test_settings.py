@@ -2,19 +2,19 @@
 
 import pytest
 
-from drone_traj.map_config import from_values
-from drone_traj.settings import SettingsError, parse, resolve
+from skan.map_config import from_values
+from skan.settings import SettingsError, parse, resolve
 
 
 def test_parses_local_map_settings_without_executing_values():
     values = parse(
-        "# setup\nexport DRONE_CESIUM_ION_TOKEN='example.token'\n"
-        'DRONE_ALLOW_FREE_SPACE=1 # demo\nDRONE_SITE_MODEL="/test site/map.json"\n'
+        "# setup\nexport SKAN_CESIUM_ION_TOKEN='example.token'\n"
+        'SKAN_ALLOW_FREE_SPACE=1 # demo\nSKAN_SITE_MODEL="/test site/map.json"\n'
         "LITERAL=$(do-not-run)\nHASH='part#value'\n"
     )
-    assert values["DRONE_CESIUM_ION_TOKEN"] == "example.token"
-    assert values["DRONE_ALLOW_FREE_SPACE"] == "1"
-    assert values["DRONE_SITE_MODEL"] == "/test site/map.json"
+    assert values["SKAN_CESIUM_ION_TOKEN"] == "example.token"
+    assert values["SKAN_ALLOW_FREE_SPACE"] == "1"
+    assert values["SKAN_SITE_MODEL"] == "/test site/map.json"
     assert values["LITERAL"] == "$(do-not-run)"
     assert values["HASH"] == "part#value"
     assert parse("EMPTY= # add later")["EMPTY"] == ""

@@ -1,6 +1,6 @@
-"""The `drone-traj` command, which runs the services.
+"""The `skan` command, which runs the services.
 
-`drone-traj serve` runs the planner service and the BFF in one process, each
+`skan serve` runs the planner service and the BFF in one process, each
 on its own loopback port, and stops both when either stops or on Ctrl+C.
 Use `--only` to run one of them, for example under a process manager.
 
@@ -37,7 +37,7 @@ def port(value: str) -> int:
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(prog="drone-traj", description=__doc__.splitlines()[0])
+    root = argparse.ArgumentParser(prog="skan", description=__doc__.splitlines()[0])
     commands = root.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="run the planner service and the BFF")
     serve.add_argument("--host", type=loopback, default="127.0.0.1")
@@ -58,11 +58,11 @@ def parser() -> argparse.ArgumentParser:
 def servers(args: argparse.Namespace) -> list[uvicorn.Server]:
     """Configured servers for the `serve` arguments. Apps are built here so
     configuration errors surface before anything binds."""
-    from drone_traj import bff, planner_service
+    from skan import bff, planner_service
 
     planner_port = args.planner_port or args.port + 1
     if planner_port == args.port and args.only is None:
-        raise SystemExit("drone-traj: the planner and the BFF need different ports")
+        raise SystemExit("skan: the planner and the BFF need different ports")
     planner_url = args.planner_url or f"http://{args.host}:{planner_port}"
 
     def server(app, bind: int) -> uvicorn.Server:
@@ -92,9 +92,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "serve":
         running = servers(args)
         print(
-            f"drone-traj: open http://{args.host}:{args.port}"
+            f"skan: open http://{args.host}:{args.port}"
             if args.only != "planner"
-            else f"drone-traj: planner on port {args.planner_port or args.port + 1}",
+            else f"skan: planner on port {args.planner_port or args.port + 1}",
             file=sys.stderr,
         )
         with contextlib.suppress(KeyboardInterrupt):

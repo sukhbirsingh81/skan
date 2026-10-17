@@ -24,8 +24,8 @@ The example produced a 7.895 m reference in 11.762 s across four legs, after 140
 Without `--output`, JSON goes to standard output.
 
 ```sh
-cargo run --locked --quiet -p drone-app -- --scenario urban --output urban.json
-cargo run --locked --quiet -p drone-app -- --scenario wind --output wind.json
+cargo run --locked --quiet -p skan-app -- --scenario urban --output urban.json
+cargo run --locked --quiet -p skan-app -- --scenario wind --output wind.json
 ```
 
 Each preset caps the vehicle at 3 m/s and 2 m/s², of which the reference uses 2.1 m/s and 0.8 m/s².

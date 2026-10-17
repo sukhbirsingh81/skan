@@ -8,7 +8,7 @@ import { drawnParts, levels } from './building';
 import type { BuildingModel, Surface } from './building';
 import type { Vec3 } from './types';
 
-export const EXPORT_FORMAT = 'drone-traj.building-surfaces';
+export const EXPORT_FORMAT = 'skan.building-surfaces';
 export const EXPORT_VERSION = 1;
 
 const round = (value: number, digits = 3) => Number(value.toFixed(digits));
@@ -192,7 +192,7 @@ export function glb(options: {
   const json = {
     asset: {
       version: '2.0',
-      generator: 'drone-traj building reconstruction',
+      generator: 'SKAN building reconstruction',
       copyright: options.copyright,
     },
     scene: 0,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The drone-traj mark: a structure with a drone on its inspection orbit. */
+  /** The SKAN mark: a structure with a drone on its inspection orbit. */
   let { size = 32, wordmark = false }: { size?: number; wordmark?: boolean } = $props();
   const id = $props.id();
 </script>
@@ -36,7 +36,7 @@
     </g>
     <circle cx="47.9" cy="37.7" r="4.2" fill="#fff" stroke="#3b52e6" stroke-width="2" />
   </svg>
-  {#if wordmark}<span class="wordmark">drone<span>-</span>traj</span>{/if}
+  {#if wordmark}<span class="wordmark">SKAN</span>{/if}
 </span>
 
 <style>
@@ -54,8 +54,5 @@
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--text);
-  }
-  .wordmark span {
-    color: var(--accent);
   }
 </style>

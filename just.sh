@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One entry point for working on drone-traj. Run `./just.sh help` for the commands.
+# One entry point for working on SKAN. Run `./just.sh help` for the commands.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -7,9 +7,9 @@ cd "$ROOT"
 
 # A machine-specific toolchain (for example an offline Cargo or Node) can be
 # loaded from a shell file outside the repository.
-if [[ -n "${DRONE_TOOLS_ENV:-}" ]]; then
+if [[ -n "${SKAN_TOOLS_ENV:-}" ]]; then
   # shellcheck source=/dev/null
-  . "$DRONE_TOOLS_ENV"
+  . "$SKAN_TOOLS_ENV"
 fi
 
 if [[ -t 2 ]]; then BOLD=$'\033[1m' GREEN=$'\033[1;32m' PLAIN=$'\033[0m'; else BOLD='' GREEN='' PLAIN=''; fi
@@ -39,12 +39,12 @@ Usage: ./just.sh <command> [arguments]
 
   setup                         install frontend and Python dependencies, compile the Rust core
   run [serve options]           rebuild the UI if it changed, then start both services
-                                (options go to `drone-traj serve`, e.g. --port 9000)
+                                (options go to `skan serve`, e.g. --port 9000)
   build [ui|core|wheels ...]    build the UI and the Rust core (default), or both wheels into dist/
   test [rust|frontend|python]   formatting, lints, type checks, tests and builds (default: all)
   help                          show this help
 
-Set DRONE_TOOLS_ENV to a shell file that puts a machine-specific toolchain on PATH.
+Set SKAN_TOOLS_ENV to a shell file that puts a machine-specific toolchain on PATH.
 USAGE
 }
 
@@ -56,17 +56,17 @@ cmd_setup() {
 
 cmd_run() {
   need uv
-  local bundle=python/drone_traj/static/app.js
+  local bundle=python/skan/static/app.js
   if [[ ! -f "$bundle" ]] ||
     [[ -n "$(find frontend/src frontend/build.mjs frontend/package-lock.json -newer "$bundle" -print -quit)" ]]; then
     build_ui
   fi
   # uv rebuilds the Rust core itself when Rust sources change.
-  exec uv run drone-traj serve "$@"
+  exec uv run skan serve "$@"
 }
 
 build_ui() { need npm; step npm --prefix frontend run build; }
-build_core() { need uv cargo; step uv sync --reinstall-package drone-traj-core; }
+build_core() { need uv cargo; step uv sync --reinstall-package skan-core; }
 build_wheels() { build_ui; need uv cargo; step uv build --all-packages; }
 
 cmd_build() {

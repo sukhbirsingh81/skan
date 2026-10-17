@@ -1,7 +1,7 @@
 //! End-to-end planning scenarios and JSON contracts.
 
-use drone_app::{SCHEMA_VERSION, ScenarioError, ScenarioRequest, presets, run_scenario};
 use planner::advanced::{Bounds, Building, World};
+use skan_app::{SCHEMA_VERSION, ScenarioError, ScenarioRequest, presets, run_scenario};
 
 #[test]
 fn presets_plan_and_serialize_time_ordered_references() -> Result<(), Box<dyn std::error::Error>> {
@@ -79,7 +79,7 @@ fn stronger_wind_bounds_reflect_the_wind_preset() -> Result<(), ScenarioError> {
     };
     let urban = run_scenario(find("urban")?)?;
     let windy = run_scenario(find("wind")?)?;
-    let bound = |output: &drone_app::ScenarioOutput| {
+    let bound = |output: &skan_app::ScenarioOutput| {
         output
             .route
             .metadata

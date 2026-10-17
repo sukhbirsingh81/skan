@@ -57,7 +57,7 @@
 
   <form class="card" onsubmit={submit} novalidate>
     <Logo size={64} />
-    <h1>Sign in to drone-traj</h1>
+    <h1>Sign in to SKAN</h1>
     <p class="lead">Plan drone inspections of any structure, right on the map.</p>
 
     <label class="field">

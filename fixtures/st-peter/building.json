@@ -1,5 +1,5 @@
 {
- "format": "drone-traj.building-surfaces",
+ "format": "skan.building-surfaces",
  "version": 1,
  "frame": {
   "type": "ENU",

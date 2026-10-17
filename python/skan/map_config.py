@@ -3,7 +3,7 @@
 import math
 from typing import Any
 
-from drone_traj import settings
+from skan import settings
 
 MAX_CREDENTIAL = 4096
 
@@ -49,9 +49,9 @@ def from_values(
 def browser_config() -> dict[str, Any]:
     """Reads the map settings at request time; nothing is embedded at build time."""
     return from_values(
-        settings.value("DRONE_CESIUM_ION_TOKEN"),
-        settings.value("DRONE_GOOGLE_MAPS_API_KEY"),
-        settings.value("DRONE_MAP_LONGITUDE"),
-        settings.value("DRONE_MAP_LATITUDE"),
-        settings.value("DRONE_MAP_HEIGHT"),
+        settings.value("SKAN_CESIUM_ION_TOKEN"),
+        settings.value("SKAN_GOOGLE_MAPS_API_KEY"),
+        settings.value("SKAN_MAP_LONGITUDE"),
+        settings.value("SKAN_MAP_LATITUDE"),
+        settings.value("SKAN_MAP_HEIGHT"),
     )

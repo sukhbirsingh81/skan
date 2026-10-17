@@ -3,13 +3,13 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "drone-traj-core"
+name = "skan-core"
 version = "0.1.0"
-description = "Rust planning core of drone-traj, compiled with PyO3."
+description = "Rust planning core of SKAN, compiled with PyO3."
 requires-python = ">=3.11"
 
 [tool.maturin]
-module-name = "drone_traj_core"
+module-name = "skan_core"
 locked = true
 
 [tool.uv]

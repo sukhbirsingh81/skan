@@ -1,4 +1,4 @@
-// Builds a planner fixture from a source file written by `drone_traj.surroundings`:
+// Builds a planner fixture from a source file written by `skan.surroundings`:
 //
 //   node fixture.mjs <dir> --ground <ellipsoid height> [--name <name>]
 //

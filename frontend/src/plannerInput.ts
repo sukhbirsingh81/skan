@@ -20,8 +20,8 @@ import type { P2 } from './polygon';
 import type { GeoPoint } from './shape';
 import type { Vec3 } from './types';
 
-export const INPUT_FORMAT = 'drone-traj.inspection-input';
-export const SURROUNDINGS_FORMAT = 'drone-traj.surroundings';
+export const INPUT_FORMAT = 'skan.inspection-input';
+export const SURROUNDINGS_FORMAT = 'skan.surroundings';
 export const INPUT_VERSION = 1;
 
 /**

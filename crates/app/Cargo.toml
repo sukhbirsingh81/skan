@@ -1,11 +1,15 @@
 [package]
-name = "drone-app"
+name = "skan-app"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "skan"
+path = "src/main.rs"
 
 [dependencies]
 common.workspace = true

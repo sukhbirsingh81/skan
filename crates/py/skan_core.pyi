@@ -1,4 +1,4 @@
-"""Type stubs for the compiled Rust extension `drone_traj_core`."""
+"""Type stubs for the compiled Rust extension `skan_core`."""
 
 SCHEMA_VERSION: int
 

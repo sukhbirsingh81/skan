@@ -3,7 +3,7 @@ and forwards API calls to the planner service.
 
 The BFF validates framing at the edge, then streams bodies to the planner and
 returns its status and JSON unchanged. Run with
-`uvicorn drone_traj.bff:create_app --factory`.
+`uvicorn skan.bff:create_app --factory`.
 """
 
 import json
@@ -16,8 +16,8 @@ import httpx2 as httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse
 
-from drone_traj import footprints, settings, web
-from drone_traj.map_config import browser_config
+from skan import footprints, settings, web
+from skan.map_config import browser_config
 
 DEFAULT_PLANNER = "http://127.0.0.1:8081"
 # The operator UI built by `npm --prefix frontend run build`, shipped in this package.
@@ -64,8 +64,8 @@ def create_app(
     and to a fake OpenStreetMap server."""
     settings.local_values()
     lookup = footprints.FootprintLookup(footprints.configured_source(), lookup_transport)
-    planner_url = planner_url or settings.value("DRONE_PLANNER_URL") or DEFAULT_PLANNER
-    assets = static_dir or Path(settings.value("DRONE_STATIC_DIR") or STATIC)
+    planner_url = planner_url or settings.value("SKAN_PLANNER_URL") or DEFAULT_PLANNER
+    assets = static_dir or Path(settings.value("SKAN_STATIC_DIR") or STATIC)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -75,9 +75,7 @@ def create_app(
             app.state.planner = client
             yield
 
-    app = web.create(
-        "drone-traj BFF", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
-    )
+    app = web.create("SKAN BFF", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
     async def forward(request: Request, body: bytes | None = None) -> Response:
         client: httpx.AsyncClient = request.app.state.planner

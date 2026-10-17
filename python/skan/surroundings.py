@@ -9,7 +9,7 @@ reconstruction (`frontend/src/building.ts`) turns each record into a model.
 
 Run it to write the source file of a fixture:
 
-    uv run python -m drone_traj.surroundings --latitude 48.1365 --longitude 11.5758 \
+    uv run python -m skan.surroundings --latitude 48.1365 --longitude 11.5758 \
         --radius 150 --out fixtures/st-peter/source.json
 
 The target is the building at the point, chosen as the browser's lookup chooses it,
@@ -28,11 +28,11 @@ from typing import Any
 import anyio
 import httpx2 as httpx
 
-from drone_traj import footprints
+from skan import footprints
 
 DEFAULT_RADIUS = 150.0
 MAX_RADIUS = 500.0
-SOURCE_FORMAT = "drone-traj.osm-buildings"
+SOURCE_FORMAT = "skan.osm-buildings"
 
 
 def overpass_around_query(latitude: float, longitude: float, radius: float) -> str:

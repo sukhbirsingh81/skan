@@ -11,27 +11,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "drone-app"
-version = "0.1.0"
-dependencies = [
- "common",
- "planner",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "drone-traj-py"
-version = "0.1.0"
-dependencies = [
- "drone-app",
- "pyo3",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -199,6 +178,27 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
+]
+
+[[package]]
+name = "skan-app"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "planner",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "skan-py"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "serde",
+ "serde_json",
+ "skan-app",
 ]
 
 [[package]]

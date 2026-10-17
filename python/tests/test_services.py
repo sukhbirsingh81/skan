@@ -5,11 +5,11 @@ from pathlib import Path
 
 import httpx2 as httpx
 import pytest
-from drone_traj_core import MissionPlanner
 from fastapi.testclient import TestClient
+from skan_core import MissionPlanner
 
-from drone_traj import bff, planner_service
-from drone_traj.web import loopback_host
+from skan import bff, planner_service
+from skan.web import loopback_host
 
 SELECTION = json.dumps(
     {
@@ -174,8 +174,8 @@ def test_unconfigured_mission_planning_is_unavailable():
 
 
 def test_bff_serves_exact_assets_and_map_config(frontend, monkeypatch):
-    monkeypatch.setenv("DRONE_CESIUM_ION_TOKEN", "")
-    monkeypatch.setenv("DRONE_GOOGLE_MAPS_API_KEY", "")
+    monkeypatch.setenv("SKAN_CESIUM_ION_TOKEN", "")
+    monkeypatch.setenv("SKAN_GOOGLE_MAPS_API_KEY", "")
     index = frontend.get("/")
     assert index.status_code == 200
     assert index.headers["content-type"].startswith("text/html")
@@ -223,6 +223,6 @@ def test_bff_reports_an_unreachable_planner(tmp_path):
 
 
 def test_bff_serves_the_ui_bundled_in_the_package():
-    import drone_traj
+    import skan
 
-    assert Path(drone_traj.__file__).parent / "static" == bff.STATIC
+    assert Path(skan.__file__).parent / "static" == bff.STATIC

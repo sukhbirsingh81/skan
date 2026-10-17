@@ -2,7 +2,7 @@
 
 import json
 
-from drone_traj import surroundings
+from skan import surroundings
 
 LAT, LON = 48.0, 11.0
 D = 0.0001  # about 11 m north-south and 7 m east-west here

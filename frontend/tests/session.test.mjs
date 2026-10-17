@@ -37,7 +37,7 @@ test('only the demo account signs in, and the password is never kept', () => {
   assert.equal([...store.values.values()][0].includes('"password"'), false);
   signOut(store);
   assert.equal(loadSession(store), null);
-  store.setItem('drone-traj.session', '{broken');
+  store.setItem('skan.session', '{broken');
   assert.equal(loadSession(store), null);
 });
 

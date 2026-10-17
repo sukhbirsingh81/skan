@@ -1,7 +1,7 @@
 """Local runtime settings without shell evaluation or process-environment mutation.
 
 Process variables take precedence, including explicitly empty values. The
-fallback is the `.env` file named by `DRONE_ENV_FILE`, or `.env` in the working
+fallback is the `.env` file named by `SKAN_ENV_FILE`, or `.env` in the working
 directory. The file is read once; restart the services after editing it.
 """
 
@@ -46,7 +46,7 @@ def parse(text: str) -> dict[str, str]:
 
 def env_file() -> Path:
     """Path of the local settings file."""
-    return Path(os.environ.get("DRONE_ENV_FILE") or ".env")
+    return Path(os.environ.get("SKAN_ENV_FILE") or ".env")
 
 
 @lru_cache(maxsize=1)

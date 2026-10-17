@@ -1,5 +1,5 @@
 //! Command-line scenario planner. The HTTP services are the Python packages
-//! `drone_traj.planner_service` and `drone_traj.bff`.
+//! `skan.planner_service` and `skan.bff`.
 
 use std::{
     env,
@@ -9,11 +9,11 @@ use std::{
     process::ExitCode,
 };
 
-use drone_app::{presets, run_scenario};
+use skan_app::{presets, run_scenario};
 
 const USAGE: &str = "\
 Usage:
-  drone-app [--scenario clear|urban|wind] [--output FILE]
+  skan [--scenario clear|urban|wind] [--output FILE]
 
 The default scenario is urban. JSON is written to standard output unless --output is supplied.";
 

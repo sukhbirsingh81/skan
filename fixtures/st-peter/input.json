@@ -1,5 +1,5 @@
 {
- "format": "drone-traj.inspection-input",
+ "format": "skan.inspection-input",
  "version": 1,
  "name": "St. Peter, Munich",
  "frame": {

@@ -1,19 +1,20 @@
 """Backend planning service: a FastAPI front for the Rust planning core.
 
-All computation runs in the compiled `drone_traj_core` extension on worker
+All computation runs in the compiled `skan_core` extension on worker
 threads with the GIL released. Request bodies go to Rust unparsed and the JSON
 it produces is returned as-is, so Python never walks the reference arrays.
 
-Run with `uvicorn drone_traj.planner_service:create_app --factory`.
+Run with `uvicorn skan.planner_service:create_app --factory`.
 """
 
 import logging
 from collections.abc import Callable
 
 import anyio.to_thread
-import drone_traj_core as _core
+import skan_core as _core
 from anyio import CapacityLimiter
-from drone_traj_core import (
+from fastapi import FastAPI, Request, Response
+from skan_core import (
     InvalidRequest,
     MalformedRequest,
     MissionPlanner,
@@ -21,9 +22,8 @@ from drone_traj_core import (
     PlanningFailed,
     PlanningUnavailable,
 )
-from fastapi import FastAPI, Request, Response
 
-from drone_traj import settings, web
+from skan import settings, web
 
 MAX_WORKERS = 4
 NOT_CONFIGURED = "Planning is not configured for this site. Contact your administrator."
@@ -38,14 +38,14 @@ log = logging.getLogger(__name__)
 
 def configured_planner() -> MissionPlanner | str:
     """The mission planner selected by local settings, or why there is none."""
-    path = settings.value("DRONE_SITE_MODEL")
+    path = settings.value("SKAN_SITE_MODEL")
     if path:
         try:
             return MissionPlanner.from_site_model(path)
         except PlanningError as error:
             log.error("%s", error)
             return "The configured site model could not be loaded."
-    if settings.value("DRONE_ALLOW_FREE_SPACE") == "1":
+    if settings.value("SKAN_ALLOW_FREE_SPACE") == "1":
         return MissionPlanner.free_space()
     return NOT_CONFIGURED
 
@@ -55,7 +55,7 @@ def create_app(planner: MissionPlanner | str | None = None) -> FastAPI:
     settings.local_values()
     missions = configured_planner() if planner is None else planner
     limiter = CapacityLimiter(MAX_WORKERS)
-    app = web.create("drone-traj planner", version=str(_core.SCHEMA_VERSION))
+    app = web.create("SKAN planner", version=str(_core.SCHEMA_VERSION))
 
     @app.exception_handler(PlanningError)
     async def planning_error(_: Request, error: PlanningError) -> Response:

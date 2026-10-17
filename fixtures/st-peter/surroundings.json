@@ -1,5 +1,5 @@
 {
- "format": "drone-traj.surroundings",
+ "format": "skan.surroundings",
  "version": 1,
  "frame": {
   "type": "ENU",

@@ -5,12 +5,12 @@ within a few metres and answers with the outline that contains the point, or
 else the nearest one. Only the coordinates leave the machine. Results are cached
 in memory and requests are sent one at a time.
 
-Two sources are supported, chosen with `DRONE_BUILDING_LOOKUP`:
+Two sources are supported, chosen with `SKAN_BUILDING_LOOKUP`:
 
-- `overpass` (default): an Overpass API server, `DRONE_OVERPASS_URL`. This is
+- `overpass` (default): an Overpass API server, `SKAN_OVERPASS_URL`. This is
   the service meant for reading OpenStreetMap data. The public servers are free
   but often busy; run your own or use a commercial one for dependable answers.
-- `osm-api`: the `map` call of the main OpenStreetMap API, `DRONE_OSM_API_URL`,
+- `osm-api`: the `map` call of the main OpenStreetMap API, `SKAN_OSM_API_URL`,
   for a 50 m box around the point. It is fast, but the API is meant mainly for
   editing, so use it only for occasional, light use such as demonstrations.
 
@@ -33,7 +33,7 @@ from typing import Any
 import anyio
 import httpx2 as httpx
 
-from drone_traj import settings, web
+from skan import settings, web
 
 SOURCES = ("overpass", "osm-api", "off")
 DEFAULT_OVERPASS = "https://overpass-api.de/api/interpreter"
@@ -74,7 +74,7 @@ COMPASS = {
 }
 TIMEOUT = httpx.Timeout(15.0, connect=4.0)
 # Identifies the software only; no operator details are sent.
-USER_AGENT = "drone-traj building outline lookup"
+USER_AGENT = "SKAN building outline lookup"
 UNAVAILABLE = "The building lookup is unavailable right now. Draw the shape instead."
 BUSY = "The building lookup is busy. Try again in a minute, or draw the shape instead."
 _NUMBER = re.compile(r"\s*(-?\d+(?:[.,]\d+)?)\s*(m|ft|')?\s*$", re.IGNORECASE)
@@ -86,11 +86,11 @@ def configured_source() -> tuple[str, str] | None:
 
     An unknown source name turns the lookup off rather than guessing.
     """
-    source = (settings.value("DRONE_BUILDING_LOOKUP") or "overpass").strip().lower()
+    source = (settings.value("SKAN_BUILDING_LOOKUP") or "overpass").strip().lower()
     if source == "overpass":
-        return source, (settings.value("DRONE_OVERPASS_URL") or DEFAULT_OVERPASS).strip()
+        return source, (settings.value("SKAN_OVERPASS_URL") or DEFAULT_OVERPASS).strip()
     if source == "osm-api":
-        return source, (settings.value("DRONE_OSM_API_URL") or DEFAULT_OSM_API).strip().rstrip("/")
+        return source, (settings.value("SKAN_OSM_API_URL") or DEFAULT_OSM_API).strip().rstrip("/")
     return None
 
 

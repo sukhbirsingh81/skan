@@ -7,7 +7,7 @@ import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from drone_traj import bff, footprints
+from skan import bff, footprints
 
 LAT, LON = 48.0, 11.0
 D = 0.0001  # about 11 m north-south and 7 m east-west here
@@ -41,9 +41,9 @@ def overpass(elements, status=200, calls=None):
 @pytest.fixture
 def client_for(tmp_path, monkeypatch):
     def make(transport, source="overpass"):
-        monkeypatch.setenv("DRONE_BUILDING_LOOKUP", source)
-        monkeypatch.setenv("DRONE_OVERPASS_URL", "https://overpass.test/api/interpreter")
-        monkeypatch.setenv("DRONE_OSM_API_URL", "https://osm.test/api/0.6/")
+        monkeypatch.setenv("SKAN_BUILDING_LOOKUP", source)
+        monkeypatch.setenv("SKAN_OVERPASS_URL", "https://overpass.test/api/interpreter")
+        monkeypatch.setenv("SKAN_OSM_API_URL", "https://osm.test/api/0.6/")
         app = bff.create_app("http://127.0.0.1:8081", tmp_path, lookup_transport=transport)
         return TestClient(app, base_url="http://127.0.0.1:8080")
 

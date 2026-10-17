@@ -344,7 +344,7 @@ test('exports describe the frame, parts and surfaces, and the GLB is well formed
   const built = model({ height: 15, roof: { shape: 'gabled', height: 5 }, name: 'Hall' });
   const list = surfaces(built);
   const json = m.surfacesJson(built, list, [list[0].id]);
-  assert.equal(json.format, 'drone-traj.building-surfaces');
+  assert.equal(json.format, 'skan.building-surfaces');
   assert.deepEqual(json.frame.origin, {
     latitude: 48,
     longitude: 11,

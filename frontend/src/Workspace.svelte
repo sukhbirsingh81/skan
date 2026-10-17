@@ -510,7 +510,7 @@
   });
 </script>
 
-<svelte:head><title>drone-traj · Inspection planner</title></svelte:head>
+<svelte:head><title>SKAN · Inspection planner</title></svelte:head>
 
 <main
   class="workspace"
