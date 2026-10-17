@@ -167,21 +167,33 @@
   ]
  },
  "drone": {
-  "name": "test quadrotor",
+  "name": "DJI Matrice 4E (test model)",
   "radius": 0.5,
   "clearance": 2.5,
   "max_speed": 3,
   "max_acceleration": 2,
   "max_yaw_rate": 45,
-  "endurance": 1500,
+  "endurance": 1800,
   "camera": {
-   "horizontal_fov": 84,
-   "aspect": 1.3333333333333333,
+   "model": "DJI Matrice 4E wide camera",
+   "sensor_width": 17.3,
+   "sensor_height": 13,
+   "focal_length": 12,
+   "image_width": 5280,
+   "image_height": 3956,
+   "min_exposure": 0.0005,
+   "min_focus": 1,
    "pitch_range": [
     -90,
-    30
+    35
    ],
-   "max_pitch_rate": 60
+   "max_pitch_rate": 100,
+   "pan": false,
+   "horizontal_fov": 71.57,
+   "vertical_fov": 56.89,
+   "diagonal_fov": 84.08,
+   "aspect": 1.3347,
+   "gsd_at_1m": 0.273
   }
  },
  "settings": {
@@ -189,6 +201,8 @@
   "overlap": 0.7,
   "max_incidence": 60,
   "min_height": 2,
-  "dwell": 1
+  "dwell": 1,
+  "max_gsd": 4,
+  "stations": "where-constrained"
  }
 }

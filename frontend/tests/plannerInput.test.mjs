@@ -89,7 +89,8 @@ test('the planner input names the files, the surfaces to scan and a drone', () =
   assert.deepEqual(input.target.scan, [surfaces.find((s) => s.kind === 'roof').id]);
   assert.deepEqual(input.airspace.max, [100, 100, 50], 'tallest building plus 20 m');
   assert.equal(input.frame.origin.height, 500);
-  assert.equal(input.drone.camera.horizontal_fov, 84);
+  assert.equal(input.drone.camera, m.MATRICE_4E_WIDE);
+  assert.equal(input.settings.stations, 'where-constrained');
 
   const doc = m.surroundingsJson(target, around, 100);
   assert.equal(doc.buildings[0].top, 30);
@@ -108,6 +109,22 @@ test('the planner input names the files, the surfaces to scan and a drone', () =
   assert.equal(gltf.nodes.length, 1);
   assert.deepEqual(gltf.nodes[0].extras, { a: 1 });
   assert.deepEqual(gltf.scenes[0].nodes, [0]);
+});
+
+test('the Matrice 4E camera follows from its datasheet', () => {
+  const cam = m.MATRICE_4E_WIDE;
+  // DJI's 84° is the diagonal; across the image it is 71.6° by 56.9°.
+  assert.ok(Math.abs(cam.diagonal_fov - 84) < 0.2, String(cam.diagonal_fov));
+  assert.equal(cam.horizontal_fov, 71.57);
+  assert.equal(cam.vertical_fov, 56.89);
+  assert.equal(cam.aspect, 1.3347);
+  assert.equal(cam.pan, false);
+  // 3.3 µm pixels behind a 12 mm lens: 2.73 mm per pixel at 10 m.
+  assert.ok(Math.abs(m.gsd(cam, 10) - 2.73) < 0.01);
+  // An oblique view stretches the pixel by 1 / cos(incidence).
+  assert.ok(Math.abs(m.gsd(cam, 10, 60) - 2 * m.gsd(cam, 10)) < 1e-9);
+  assert.ok(Math.abs(m.standoffFor(cam, 2.73) - 10) < 0.01);
+  assert.equal(m.TEST_DRONE.camera, cam);
 });
 
 test('the saved St. Peter fixture agrees with itself', async () => {
@@ -129,4 +146,7 @@ test('the saved St. Peter fixture agrees with itself', async () => {
     target.surfaces.map((s) => s.id),
   );
   assert.ok(surroundings.buildings.length > 50);
+  // The saved input carries the current drone and settings.
+  assert.deepEqual(input.drone, m.TEST_DRONE);
+  assert.deepEqual(input.settings, m.DEFAULT_SETTINGS);
 });

@@ -31,37 +31,131 @@ export const INPUT_VERSION = 1;
  */
 export const CONSERVATIVE_HEIGHT = 25;
 
-/** A simple multirotor for testing the planner. */
+const round = (value: number, digits = 3) => Number(value.toFixed(digits));
+const roundVec = (v: Vec3, digits = 3) => v.map((x) => round(x, digits)) as Vec3;
+
+/**
+ * A camera from its datasheet: sensor, lens and image size. The planner uses
+ * the pinhole model these give: field of view, and the size of one pixel on a
+ * surface (ground sample distance, GSD) at any range and incidence.
+ */
+export interface CameraSpec {
+  model: string;
+  /** Active sensor area, in millimetres. */
+  sensor_width: number;
+  sensor_height: number;
+  /** True focal length, in millimetres. */
+  focal_length: number;
+  /** Image size, in pixels. */
+  image_width: number;
+  image_height: number;
+  /** Shortest exposure with the mechanical shutter, in seconds. */
+  min_exposure: number;
+  /** Closest focus distance, in metres. */
+  min_focus: number;
+  /** Gimbal pitch range in degrees, negative looking down. */
+  pitch_range: [number, number];
+  /** Degrees per second. */
+  max_pitch_rate: number;
+  /** Whether the gimbal can pan; when not, the aircraft yaws to aim the camera. */
+  pan: boolean;
+}
+
+/** A camera as the planner reads it: its datasheet values and what follows from them. */
+export interface Camera extends CameraSpec {
+  horizontal_fov: number;
+  vertical_fov: number;
+  diagonal_fov: number;
+  aspect: number;
+  /** Millimetres per pixel on a surface one metre away, seen head-on. */
+  gsd_at_1m: number;
+}
+
+const degrees = (radians: number) => (radians * 180) / Math.PI;
+const fov = (size: number, focal: number) => round(degrees(2 * Math.atan(size / 2 / focal)), 2);
+
+/** Adds the fields of view and the GSD per metre to a camera's datasheet values. */
+export function camera(spec: CameraSpec): Camera {
+  const { sensor_width: w, sensor_height: h, focal_length: f } = spec;
+  return {
+    ...spec,
+    horizontal_fov: fov(w, f),
+    vertical_fov: fov(h, f),
+    diagonal_fov: fov(Math.hypot(w, h), f),
+    aspect: round(spec.image_width / spec.image_height, 4),
+    gsd_at_1m: round((w / spec.image_width / f) * 1000, 4),
+  };
+}
+
+/**
+ * Millimetres per pixel on a surface `range` metres away whose normal makes
+ * `incidence` degrees with the view ray. Along the tilt the pixel stretches by
+ * 1 / cos(incidence).
+ */
+export function gsd(cam: Camera, range: number, incidence = 0): number {
+  return (cam.gsd_at_1m * range) / Math.cos((incidence * Math.PI) / 180);
+}
+
+/** Stand-off that gives `target` millimetres per pixel on a surface seen head-on. */
+export const standoffFor = (cam: Camera, target: number) => target / cam.gsd_at_1m;
+
+/**
+ * The wide camera of the DJI Matrice 4E, DJI's current enterprise mapping and
+ * inspection drone and the successor of the Mavic 3 Enterprise, which has the
+ * same camera. Datasheet: 4/3-inch CMOS, 20 MP, 5280 × 3956, 24 mm equivalent,
+ * 84° field of view (the diagonal), mechanical shutter 2–1/2000 s, focus from
+ * 1 m, gimbal tilt −90° to +35° at up to 100°/s, pan not controllable
+ * (enterprise.dji.com/matrice-4-series/specs). A 4/3-inch sensor is 17.3 ×
+ * 13.0 mm, and 84° across its diagonal gives a 12.0 mm lens: 24 mm divided by
+ * the crop factor of 2.
+ */
+export const MATRICE_4E_WIDE: Camera = camera({
+  model: 'DJI Matrice 4E wide camera',
+  sensor_width: 17.3,
+  sensor_height: 13.0,
+  focal_length: 12.0,
+  image_width: 5280,
+  image_height: 3956,
+  min_exposure: 1 / 2000,
+  min_focus: 1,
+  pitch_range: [-90, 35],
+  max_pitch_rate: 100,
+  pan: false,
+});
+
+/** A multirotor for the planner: a sphere with motion limits and one camera. */
 export interface Drone {
   name: string;
   /** Radius of the sphere that encloses the airframe and propellers, in metres. */
   radius: number;
   /** Extra distance kept from every obstacle surface beyond the radius, in metres. */
   clearance: number;
+  /** Planning limits, in m/s and m/s²; well below what the aircraft can do. */
   max_speed: number;
   max_acceleration: number;
   /** Degrees per second. */
   max_yaw_rate: number;
-  /** Longest flight, in seconds. */
+  /** Flight time the plan may use, in seconds. */
   endurance: number;
-  camera: {
-    horizontal_fov: number;
-    aspect: number;
-    /** Gimbal pitch range in degrees, negative looking down. */
-    pitch_range: [number, number];
-    max_pitch_rate: number;
-  };
+  camera: Camera;
 }
 
+/**
+ * A Matrice 4E as the test drone. Its 438.8 mm wheelbase plus propellers fits
+ * in a 0.5 m sphere. GNSS holds it to ±0.5 m, so 2.5 m clearance keeps 2 m
+ * after the worst drift. It hovers 42 minutes; the plan may use 30, keeping
+ * the rest in reserve. It flies at 21 m/s, but inspection is planned at 3 m/s
+ * and 2 m/s². DJI publishes no yaw rate; 45°/s is a conservative assumption.
+ */
 export const TEST_DRONE: Drone = {
-  name: 'test quadrotor',
+  name: 'DJI Matrice 4E (test model)',
   radius: 0.5,
   clearance: 2.5,
   max_speed: 3,
   max_acceleration: 2,
   max_yaw_rate: 45,
-  endurance: 25 * 60,
-  camera: { horizontal_fov: 84, aspect: 4 / 3, pitch_range: [-90, 30], max_pitch_rate: 60 },
+  endurance: 30 * 60,
+  camera: MATRICE_4E_WIDE,
 };
 
 export interface InspectionSettings {
@@ -75,6 +169,18 @@ export interface InspectionSettings {
   min_height: number;
   /** Hold at each viewpoint, in seconds. */
   dwell: number;
+  /**
+   * Coarsest detail accepted anywhere on a scanned surface, in millimetres per
+   * pixel. Head-on at the stand-off the camera gives `gsd(camera, standoff)`;
+   * an oblique view counts only while it stays within this.
+   */
+  max_gsd: number;
+  /**
+   * Several shots from one position by yawing (and pitching) on the spot. Only
+   * where the stand-off cannot be flown safely, such as a narrow gap between
+   * buildings, as a trade of image quality for safety; never in general.
+   */
+  stations: 'where-constrained' | 'off';
 }
 
 export const DEFAULT_SETTINGS: InspectionSettings = {
@@ -83,6 +189,8 @@ export const DEFAULT_SETTINGS: InspectionSettings = {
   max_incidence: 60,
   min_height: 2,
   dwell: 1,
+  max_gsd: 4,
+  stations: 'where-constrained',
 };
 
 /** A surrounding building as an obstacle. */
@@ -118,9 +226,6 @@ export function neighbours(
   }
   return found;
 }
-
-const round = (value: number, digits = 3) => Number(value.toFixed(digits));
-const roundVec = (v: Vec3, digits = 3) => v.map((x) => round(x, digits)) as Vec3;
 
 /** Highest point of a model above the ground, in metres. */
 export function modelTop(model: BuildingModel): number {

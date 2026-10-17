@@ -13,10 +13,50 @@ The planner reads one input document, `drone-traj.inspection-input` version 1, w
 | `surroundings.file` | `drone-traj.surroundings`: every building within `radius` metres, rebuilt in the same way as closed shells, plus the ground plane `z = 0`. A part with no mapped height or levels is given `assumed_height` (25 m) and its building is marked `height_assumed`. |
 | `takeoff`, `landing` | Points on the ground, in metres |
 | `airspace` | `min` and `max` corners of the box the flight must stay in |
-| `drone` | A sphere of `radius`, kept a further `clearance` from every surface, with `max_speed`, `max_acceleration`, `max_yaw_rate`, `endurance` and a pinhole `camera` (`horizontal_fov`, `aspect`, gimbal `pitch_range`, `max_pitch_rate`) |
-| `settings` | `standoff`, `overlap`, `max_incidence`, `min_height` and `dwell`, with the meanings they have in the box planner |
+| `drone` | A sphere of `radius`, kept a further `clearance` from every surface, with `max_speed`, `max_acceleration`, `max_yaw_rate`, `endurance` and a `camera`: its datasheet values (sensor size, focal length, image size, shortest exposure, closest focus, gimbal `pitch_range` and `max_pitch_rate`, and whether it can `pan`) and what follows from them (fields of view, `aspect`, and `gsd_at_1m`, millimetres per pixel one metre away) |
+| `settings` | `standoff`, `overlap`, `max_incidence`, `min_height` and `dwell`, with the meanings they have in the box planner; `max_gsd`, the coarsest detail accepted anywhere on a scanned surface; and `stations`, whether several shots may be taken from one position (see below) |
 
-The test drone is a 0.5 m sphere with 2.5 m clearance, 3 m/s, 2 m/s², 45°/s yaw, 25 minutes of flight and the box planner's 84° 4:3 camera on a −90° to +30° gimbal.
+### Test drone and camera
+
+The test drone is modelled on the **DJI Matrice 4E** and its wide camera.
+
+**Why this drone:**
+- DJI makes most of the drones used for building inspection.
+- The Matrice 4E is its current enterprise mapping and inspection drone, and DJI offers a facade-mapping workflow for it.
+- It replaces the Mavic 3 Enterprise, the most common drone for this work, which has the same wide camera, so the camera model fits both.
+
+No source gives reliable market shares, so "most popular" is a judgement from buyers' guides and DJI's product line.
+
+**Camera** ([DJI specifications](https://enterprise.dji.com/matrice-4-series/specs)):
+
+| Item | Value |
+| --- | --- |
+| Sensor | 4/3-inch CMOS, 17.3 × 13.0 mm, 20 MP, 5280 × 3956 pixels (3.3 µm) |
+| Lens | 24 mm equivalent, 12.0 mm true |
+| Fields of view | 71.6° × 56.9° (DJI's 84° is the diagonal) |
+| Shutter | Mechanical, 2–1/2000 s |
+| Focus | From 1 m |
+| Gimbal | Tilt −90° to +35° at up to 100°/s; pan not controllable, so the aircraft yaws to aim |
+| Detail | 0.273 mm per pixel per metre: **2.7 mm/px at the 10 m stand-off** |
+
+For an oblique view the pixel stretches by 1/cos(incidence), so on a flat wall seen from the stand-off, detail falls off as 1/cos². The default `max_gsd` of 4 mm/px therefore accepts views up to about 34° off the normal. That is stricter than `max_incidence` (60°), which stays as a hard limit.
+
+**Aircraft:**
+- **Size:** the 438.8 mm wheelbase with propellers fits in the 0.5 m sphere.
+- **Clearance:** GNSS hover accuracy is ±0.5 m, so 2.5 m clearance leaves 2 m after the worst drift.
+- **Flight time:** it hovers for 42 minutes; plans may use 30.
+- **Speed:** it can fly at 21 m/s; inspection is planned at 3 m/s and 2 m/s².
+- **Yaw rate:** DJI publishes none, so 45°/s is an assumption.
+
+The box planner's camera default is an 84° *horizontal* field of view. For this camera that is the diagonal, so the box planner assumes images about 25% wider than they are. Its default is unchanged for now.
+
+### Stations: several shots from one position
+
+The drone cannot pan its gimbal, so it yaws to aim. A *station* is one position from which it takes several shots, yawing and pitching between them.
+- **Allowed only where the stand-off cannot be flown safely**, such as the narrow gap between St. Peter and the buildings north of it. Image quality is traded for safety there: views are more oblique, and there is no parallax for 3D reconstruction.
+- **Not used in general.** On open facades, flying along the wall gives even detail and parallax.
+
+With `stations: "where-constrained"`, a candidate position whose stand-off point lies in occupied space can be replaced by a nearer free position with several shots. Each shot is still checked against `max_gsd` and `max_incidence`. Turning costs Δψ / `max_yaw_rate` seconds, and every shot is taken at rest, since the camera turning at 45°/s during a 1/500 s exposure would blur it by about 7 px (0.09° at 0.0136° per pixel).
 
 The surroundings of one old-town block are about 0.6 MB of JSON, more than the services' 64 KiB request limit. The planner core should therefore read the files directly. If the surroundings ever go over HTTP, they need a larger limit or a compact binary form, such as the GLB.
 
@@ -78,12 +118,14 @@ The starter is the set-cover pipeline. It is laid out so that Bircher's resampli
 3. **Candidates.**
    - For each patch or small group of patches, place a camera `standoff` along the normal.
    - Add a few cameras tilted within `max_incidence`.
+   - Where the stand-off point is blocked and `stations` allows it, add a nearer station with several shots instead.
    - Drop any that are outside the airspace, below `min_height` or in occupied space.
    - Aim each camera at its patch and keep the gimbal pitch within range.
 4. **Visibility.** A candidate sees a patch when the patch centre:
    - falls inside the image,
    - is within range,
    - is within the incidence limit,
+   - is seen at `max_gsd` or finer,
    - and has a clear sight line through the triangle hierarchy.
 5. **Selection.** Greedy set cover: repeatedly take the candidate that sees the most patches not yet seen, until every reachable patch is seen. Count patches seen by two images when overlap matters. Greedy is within a logarithmic factor of the optimum, and it is simple and deterministic.
 6. **Order.**
